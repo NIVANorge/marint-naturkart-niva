@@ -14,6 +14,7 @@ from shapely import union_all
 
 import mnk
 import geoutils as gu
+from osgeo import gdal
 
 FYLKER = [
     "03_Oslo",
@@ -113,21 +114,19 @@ SUBSTRAT_PADDED_PATH = (
 
 def prepare_brakkvann(
     substrat_padded_path: str = SUBSTRAT_PADDED_PATH,
-    fill_iterations: int = 3,
+    max_fill_m: float = 2000.0,
 ):
-    """Prepare brakkvann (brackish water) raster from HI salinity data.
+    """Prepare brakkvann (brackish water) and gap-filled salinity rasters from HI salinity data.
 
-    Reads the HI surface salinity raster via :func:`hi_salinity` and classifies
-    pixels as brakkvann where mean surface salinity is below 18. Two GeoTIFFs are
-    written, both with 1 for brakkvann and 0 for not brakkvann:
+    Reads the HI 2018-20 mean surface salinity and writes, in ``hi/``:
 
-    1. ``Norfjords_160_surf_salt_mean_UTM33_brakkvann.tif`` on the native HI grid.
-    2. ``Norfjords_160_surf_salt_mean_UTM33_brakkvann_50m_filled.tif`` on the
-       same 50 m grid as the padded substrate dataset (*substrat_padded_path*).
-       The continuous salinity is bilinearly interpolated to 50 m *before* the
-       ``< 18`` threshold, so the brakkvann boundary follows the interpolated
-       isohaline instead of the 160 m cell edges. The result is dilated outward
-       by *fill_iterations* 50 m rings so it overlaps the substrate cells.
+    1. ``Norfjords_160_surf_salt_mean_UTM33_brakkvann.tif``: brakkvann (1) where the
+       salinity is below 18, else 0, on the native HI grid.
+    2. ``Norfjords_160_surf_salt_mean_UTM33_50m_filled.tif``: the salinity on the 50 m grid
+       of *substrat_padded_path*, with gaps in the HI grid filled from the surrounding
+       values within *max_fill_m* (see :func:`write_salinity_filled`).
+    3. ``Norfjords_160_surf_salt_mean_UTM33_brakkvann_50m_filled.tif``: brakkvann from (2),
+       so the class and the salinity usikkerhet in 03a use the same values.
     """
     # Read with rasterio: geoutils Raster crashes (double free) on this file.
     salinity_path = Path(__file__).resolve().parent.parent / "hi/Norfjords_160_surf_salt_mean_UTM33.tif"
@@ -151,73 +150,85 @@ def prepare_brakkvann(
         ds.write(brakkvann_data, 1)
     print(f"Written brakkvann GeoTIFF to {output_path}")
 
-    filled_path = hi_dir / "Norfjords_160_surf_salt_mean_UTM33_brakkvann_50m_filled.tif"
-    _write_brakkvann_filled(data, invalid, salinity, substrat_padded_path, fill_iterations, filled_path)
-    print(f"Written 50 m filled brakkvann GeoTIFF to {filled_path}")
+    sal_path = hi_dir / "Norfjords_160_surf_salt_mean_UTM33_50m_filled.tif"
+    brakk_path = hi_dir / "Norfjords_160_surf_salt_mean_UTM33_brakkvann_50m_filled.tif"
+    write_salinity_filled(data, invalid, salinity.transform, salinity.crs, substrat_padded_path,
+                          sal_path, brakk_path, max_fill_m=max_fill_m)
+    print(f"Written 50 m filled salinity to {sal_path} and brakkvann to {brakk_path}")
 
 
 SALINITY_BRAKKVANN_THRESHOLD = 18.0
 """Mean surface salinity below this value is brakkvann."""
 
+SALINITY_NODATA = -9999.0
 
-def _write_brakkvann_filled(
+
+def write_salinity_filled(
     salinity_data,
     invalid,
-    salinity,
-    substrat_padded_path,
-    fill_iterations,
-    out_path,
+    src_transform,
+    src_crs,
+    ref_path,
+    salinity_out,
+    brakk_out,
+    max_fill_m: float = 2000.0,
     coast_fill: int = 3,
-):
-    """Interpolate salinity to the substrate grid, threshold and fill with overlap.
+) -> None:
+    """Interpolate salinity to the reference grid, fill gaps and derive brakkvann.
 
-    1. Fill *coast_fill* native cells into land with nearest values so the
-       bilinear kernel does not mix in nodata along the coast.
-    2. Reproject salinity (float) bilinearly onto the 50 m reference grid.
-    3. Mask back to the original sea extent (nearest-reprojected validity).
-    4. Threshold ``< SALINITY_BRAKKVANN_THRESHOLD`` -> 1/0 and pad by
-       *fill_iterations* 50 m rings.
+    1. Fill *coast_fill* native cells into land with nearest values so the bilinear
+       kernel does not mix in nodata along the coast.
+    2. Reproject the salinity bilinearly onto the grid of *ref_path* and mask it back to
+       the original sea extent (nearest-reprojected validity).
+    3. Fill the remaining gaps (cells the HI grid treats as land: around skerries,
+       narrow sounds, along the coast) by inverse-distance weighting of the values
+       within *max_fill_m* (GDAL ``FillNodata``). Gaps further away stay nodata.
+    4. Write *salinity_out* (float32, nodata ``SALINITY_NODATA``) and *brakk_out*
+       (1 where the filled salinity is below 18, 0 above, 255 where unknown).
     """
-    sentinel = np.float32(-9999.0)
+    sentinel = np.float32(SALINITY_NODATA)
     sal = np.where(invalid, sentinel, salinity_data).astype(np.float32)
     sal = mnk.vectorize.pad_nodata(sal, nodata=sentinel, iterations=coast_fill)
     valid_src = (~invalid).astype(np.uint8)
 
-    with rio.open(substrat_padded_path) as ref:
+    with rio.open(ref_path) as ref:
         sal_dst = np.full((ref.height, ref.width), sentinel, dtype=np.float32)
         rio.warp.reproject(
-            source=sal,
-            destination=sal_dst,
-            src_transform=salinity.transform,
-            src_crs=salinity.crs,
-            src_nodata=sentinel,
-            dst_transform=ref.transform,
-            dst_crs=ref.crs,
-            dst_nodata=sentinel,
+            source=sal, destination=sal_dst,
+            src_transform=src_transform, src_crs=src_crs, src_nodata=sentinel,
+            dst_transform=ref.transform, dst_crs=ref.crs, dst_nodata=sentinel,
             resampling=rio.warp.Resampling.bilinear,
         )
         valid_dst = np.zeros((ref.height, ref.width), dtype=np.uint8)
         rio.warp.reproject(
-            source=valid_src,
-            destination=valid_dst,
-            src_transform=salinity.transform,
-            src_crs=salinity.crs,
-            dst_transform=ref.transform,
-            dst_crs=ref.crs,
+            source=valid_src, destination=valid_dst,
+            src_transform=src_transform, src_crs=src_crs,
+            dst_transform=ref.transform, dst_crs=ref.crs,
             resampling=rio.warp.Resampling.nearest,
         )
         profile = ref.profile.copy()
+        pixel = abs(ref.transform.a)
+    sal_dst[valid_dst != 1] = sentinel
+    del valid_dst, sal, valid_src
 
-    dst = np.full(sal_dst.shape, 255, dtype=np.uint8)
-    ok = (valid_dst == 1) & (sal_dst != sentinel)
-    dst[ok] = (sal_dst[ok] < SALINITY_BRAKKVANN_THRESHOLD).astype(np.uint8)
-    del sal_dst, valid_dst, ok
+    # lzw: deflate crashes (pip pyarrow vs conda GDAL)
+    profile.update(count=1, dtype="float32", nodata=float(sentinel), compress="lzw", tiled=True,
+                   blockxsize=512, blockysize=512)
+    with rio.open(salinity_out, "w", **profile) as ds:
+        ds.write(sal_dst, 1)
+    del sal_dst
 
-    filled = mnk.vectorize.pad_nodata(dst, nodata=255, iterations=fill_iterations)
+    gdal.UseExceptions()
+    ds = gdal.Open(str(salinity_out), gdal.GA_Update)
+    gdal.FillNodata(ds.GetRasterBand(1), None, maxSearchDist=max_fill_m / pixel, smoothingIterations=0)
+    ds = None
 
-    profile.update(count=1, dtype="uint8", nodata=255, compress="lzw")  # deflate crashes (pip pyarrow vs conda GDAL)
-    with rio.open(out_path, "w", **profile) as dst_ds:
-        dst_ds.write(filled, 1)
+    profile.update(dtype="uint8", nodata=255)
+    with rio.open(salinity_out) as src, rio.open(brakk_out, "w", **profile) as dst:
+        for _, win in src.block_windows(1):
+            s_ = src.read(1, window=win)
+            out = np.where(s_ == sentinel, 255, (s_ < SALINITY_BRAKKVANN_THRESHOLD).astype(np.uint8))
+            dst.write(out.astype(np.uint8), 1, window=win)
 
 
 def load_direct_mask(rule: dict, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
