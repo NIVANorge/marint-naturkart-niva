@@ -244,6 +244,8 @@ def direct_table() -> str:
             "|---|---|---|---|---|---|"]
     for r in R.DIRECT_RULES:
         sel = f"`{r['column']}` ∈ {', '.join(r['values'])}" if r["column"] else "alle"
+        if r.get("buffer_m"):
+            sel += f" (buffer {r['buffer_m']} m)"
         lys = "; ".join(f"`{c}` ∈ {', '.join(v)}" for c, v in r["where"].items()) if r["where"] else "alle"
         rows.append(f"| {r['nin_kode_fkid']} | {R.NIN_NAMES[r['nin_kode_fkid']]} | `{r['url']}` | "
                     f"{sel} | {lys} | `{r['metode_klassifisering']}` |")

@@ -220,6 +220,23 @@ def _write_brakkvann_filled(
         dst_ds.write(filled, 1)
 
 
+def load_direct_mask(rule: dict, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
+    """Read the dataset of a :data:`mnk.rules.DIRECT_RULES` rule as clean single polygons.
+
+    Applies the rule's ``column``/``values`` selection, reprojects to *crs*, buffers by
+    ``buffer_m`` when set (point and line datasets) and keeps polygons only.
+    """
+    url = str(rule["url"])
+    gdf = gpd.read_parquet(url) if url.endswith(".parquet") else gpd.read_file(url)
+    if rule.get("column") is not None:
+        gdf = gdf.loc[gdf[rule["column"]].isin(rule["values"])]
+    geom = gdf.geometry.to_crs(crs).to_numpy()
+    if rule.get("buffer_m"):
+        geom = shapely.buffer(geom, rule["buffer_m"])
+    gdf = gpd.GeoDataFrame(geometry=shapely.make_valid(geom), crs=crs).explode(index_parts=False)
+    return gdf[gdf.geom_type == "Polygon"].reset_index(drop=True)
+
+
 def marine_vanntyper():
     """Read marine vanntyper
 

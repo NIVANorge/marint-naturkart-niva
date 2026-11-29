@@ -29,7 +29,7 @@ AXES: dict[str, tuple[str, dict[str, str]]] = {
 NKM_PROSESS: dict[str, str] = {
     "NA-MA01": "A", "NA-MA02": "A", "NA-MA03": "A",
     "NA-MA04": "A", "NA-MA05": "A", "NA-MA06": "A",
-    "NA-MB02": "B", "NA-MF01": "F",
+    "NA-MB02": "B", "NA-MB03": "B", "NA-MF01": "F",
     "NA-MC01": "C", "NA-MC02": "C", "NA-MC04": "C",
     "NA-MC08": "C",
     "NA-MJ01": "J",
@@ -54,6 +54,7 @@ SOURCE_SUBSTRAT_SEABEE = "substrat_fjernmaalt_seabee"
 SOURCE_TOERFALL_KARTVERKET = "toerfall_kartlagt_kartverket"
 SOURCE_OKSYGENMANGEL_MDIR = "oksygenmangel_kartlagt_mdir"
 SOURCE_TARETRALING_NIVA = "taretraling_kartlagt_niva"
+SOURCE_KORALLREV_FDIR = "korallrev_kartlagt_fdir"
 SOURCE_SEP = " | "
 
 # Per-axis usikkerhet (lav/medium/høy, NA = no data); nkm_usikkerhetsklasse is the
@@ -186,6 +187,7 @@ METODE_FROM_KILDE: dict[str, str] = {
     SOURCE_TOERFALL_KARTVERKET: "NKM_regelbasert_fjaeresone",
     SOURCE_OKSYGENMANGEL_MDIR: "NKM_direkte_oksygenmangel",
     SOURCE_TARETRALING_NIVA: "NKM_direkte_taretralingsbunn",
+    SOURCE_KORALLREV_FDIR: "NKM_direkte_korallrev",
 }
 
 METODE_SEP = "|"

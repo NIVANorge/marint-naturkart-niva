@@ -35,6 +35,7 @@ NIN_NAMES: dict[str, str] = {
     "NA-MA05": "Eufotisk saltvanns-sedimentbunn",
     "NA-MA06": "Afotisk saltvanns-sedimentbunn",
     "NA-MB02": "Saltvanns-undervannseng",
+    "NA-MB03": "Korallrev",
     "NA-MC01": "Fast brakkvanns-fjærebeltebunn",
     "NA-MC02": "Fast brakkvannsbunn",
     "NA-MC04": "Brakkvanns-sedimentbunn",
@@ -260,6 +261,12 @@ WATER_TYPE_NAMES: dict[str, str] = {
 WATER_TYPES_OXYGEN_POOR: list[str] = [k for k in WATER_TYPE_NAMES if k.endswith("a")]
 """NyTypologi2022 types with oksygenfattig bunnvann (the ``a`` suffix)."""
 
+KORALLREV_WFS = (
+    "https://wfs.geonorge.no/skwms1/wfs.korallrev?service=WFS&version=2.0.0&request=GetFeature"
+    "&typeNames=app:Korallrev&srsName=urn:ogc:def:crs:EPSG::25833"
+)
+"""Korallrev point observations (Fiskeridirektoratet/HI, distributed by Kartverket)."""
+
 DIRECT_RULES: list[dict] = [
     {
         "nin_kode_fkid": "NA-MC08",
@@ -275,6 +282,17 @@ DIRECT_RULES: list[dict] = [
         "datakilde": "oksygenmangel_kartlagt_mdir",
     },
     {
+        "nin_kode_fkid": "NA-MB03",
+        "label": "Korallrev (500 m buffer)",
+        "url": KORALLREV_WFS,
+        "column": None,
+        "values": None,
+        "buffer_m": 500,
+        "where": {COL_TOERFALL: [NKM_TOERFALL["utenfor"]]},
+        "metode_klassifisering": "NKM_direkte_korallrev",
+        "datakilde": "korallrev_kartlagt_fdir",
+    },
+    {
         "nin_kode_fkid": "NA-MJ01",
         "url": "gs://niva-geodata/MarintNaturKart/input/niva/taretraling_polygons_2020-2025_2026-11-15.gpkg",
         "column": None,
@@ -288,5 +306,10 @@ DIRECT_RULES: list[dict] = [
 
 ``where``: restrict to polygons whose nkm_* columns have these values
 (``{column: [values]}``; ``None`` = all bottom).
+``buffer_m``: optional buffer (m) turning point or line data into polygons.
 ``label``: optional name used in the diagram (defaults to the file name).
+
+Korallrev overrides the oxygen-poor water types (an observed reef is more specific than a
+water-body classification), while the 5 m kelp-trawl lines override the coarse 500 m
+reef buffers.
 """
