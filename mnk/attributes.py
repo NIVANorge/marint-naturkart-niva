@@ -383,6 +383,15 @@ def _string_col(df: pd.DataFrame, col: str) -> pd.Series:
     return pd.Series(pd.NA, index=df.index, dtype="string")
 
 
+def reclassify_seabee(pieces: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """:func:`apply_seabee` then :func:`classify`; drops pieces of non-marine SeaBee classes.
+
+    The update applied to every piece under SeaBee habitat in 04.
+    """
+    pieces = classify(apply_seabee(pieces))
+    return pieces[pieces["nin_kode_fkid"].notna()]
+
+
 def finalize(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """Derive the remaining nin_flate_NK fields and reduce to the canonical schema.
 

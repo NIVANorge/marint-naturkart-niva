@@ -112,6 +112,40 @@ def repo_root(start: Path | str | None = None) -> Path:
     raise FileNotFoundError(f"No pyproject.toml at or above {here}")
 
 
+def write_geoparquet(frames, path, columns: list[str]) -> int:
+    """Stream GeoDataFrames into one GeoParquet file with a fixed schema; returns the row count.
+
+    Each frame is reduced to *columns* (missing ones become NA), the attributes are
+    written as strings and the geometry as WKB, so only one frame is in memory at a time.
+    """
+    import io
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    def prepare(gdf):
+        attrs = pd.DataFrame({c: gdf[c] if c in gdf else pd.NA for c in columns}, index=gdf.index).astype("string")
+        return gpd.GeoDataFrame(attrs, geometry=gdf.geometry.values, crs=gdf.crs)
+
+    writer, schema, rows = None, None, 0
+    try:
+        for gdf in frames:
+            part = prepare(gdf)
+            if writer is None:
+                meta = io.BytesIO()
+                part.iloc[:0].to_parquet(meta)
+                meta.seek(0)
+                geo = pq.read_schema(pa.PythonFile(meta, mode="r")).metadata[b"geo"]
+                schema = pa.table(part.iloc[:0].to_arrow(geometry_encoding="WKB")).schema.with_metadata({b"geo": geo})
+                writer = pq.ParquetWriter(path, schema, compression="snappy")
+            writer.write_table(pa.table(part.to_arrow(geometry_encoding="WKB")).cast(schema))
+            rows += len(part)
+    finally:
+        if writer is not None:
+            writer.close()
+    return rows
+
+
 def to_tablename(fname: str) -> str:
     """Convert a filename to a table name."""
     return "_".join(fname.lower().split("_")[0:3]).replace("-", "_")[:50]

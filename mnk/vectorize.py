@@ -660,6 +660,87 @@ def overlay_update(
     return gpd.GeoDataFrame(out, geometry=geom, crs=base.crs)
 
 
+def _overlay_tile(task):
+    """Worker for :func:`overlay_update_tiled`: one tile, written to parquet."""
+    base, mask, update, where, dissolve, out_path = task
+    out = overlay_update(base, mask, update, where=where, dissolve=dissolve, workers=1)
+    out.to_parquet(out_path)
+    return str(out_path), len(out)
+
+
+def overlay_update_tiled(
+    base: gpd.GeoDataFrame,
+    mask: gpd.GeoDataFrame,
+    update,
+    out_dir,
+    *,
+    where=None,
+    dissolve: bool = False,
+    tile_size: float = 50_000.0,
+    processes: int = 4,
+    progress: bool = True,
+) -> list[Path]:
+    """:func:`overlay_update` tile by tile, in parallel processes, with each tile written to *out_dir*.
+
+    Each *base* polygon belongs to the tile (``tile_size`` metres) of its representative
+    point; a tile gets every mask polygon that intersects the bounding box of its base
+    polygons, so together the parts hold the same rows and pieces as one
+    :func:`overlay_update` call. Memory stays bounded by the tiles in flight (twice the
+    number of processes). ``update`` must be importable (defined in a module, not a
+    notebook), as it is sent to the worker processes; ``processes <= 1`` runs in this
+    process. Returns the part paths in tile order.
+    """
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    from multiprocessing import get_context
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ok = np.ones(len(base), dtype=bool) if where is None else np.asarray(where, dtype=bool)
+
+    rep = shapely.point_on_surface(base.geometry.values)
+    tile = pd.factorize(pd.MultiIndex.from_arrays([
+        np.floor(shapely.get_x(rep) / tile_size).astype(np.int64),
+        np.floor(shapely.get_y(rep) / tile_size).astype(np.int64),
+    ]))[0]
+    order = np.argsort(tile, kind="stable")
+    groups = np.split(order, np.flatnonzero(np.diff(tile[order])) + 1) if len(order) else []
+    mask_tree = STRtree(mask.geometry.values)
+
+    def tasks():
+        for k, idx in enumerate(groups):
+            sub = base.iloc[idx]
+            near = np.sort(mask_tree.query(shapely.box(*sub.total_bounds)))
+            yield k, (sub, mask.iloc[near], update, ok[idx], dissolve, out_dir / f"part_{k:05d}.parquet")
+
+    paths: dict[int, str] = {}
+    rows = 0
+
+    def done(k, result):
+        nonlocal rows
+        paths[k], n = result
+        rows += n
+        if progress:
+            print(f"\r  overlay_update_tiled: {len(paths):,}/{len(groups):,} tiles, {rows:,} rows", end="", flush=True)
+
+    if processes <= 1:
+        for k, task in tasks():
+            done(k, _overlay_tile(task))
+    else:
+        with ProcessPoolExecutor(max_workers=processes, mp_context=get_context("spawn")) as ex:
+            running = {}
+            for k, task in tasks():
+                if len(running) >= 2 * processes:
+                    finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                    for f in finished:
+                        done(running.pop(f), f.result())
+                running[ex.submit(_overlay_tile, task)] = k
+            for f in wait(running).done:
+                done(running.pop(f), f.result())
+    if progress:
+        print()
+    return [Path(paths[k]) for k in sorted(paths)]
+
+
 def merge_slivers(
     gdf: gpd.GeoDataFrame,
     min_area: float,
