@@ -170,9 +170,9 @@ def _vectorize_inside_grass(input_raster: str, output_gpkg: str) -> None:
 def with_grass(
     input_raster: Path | str,
     output_gpkg: Path | str,
+    quiet: bool = False,
 ) -> Path:
-    """Vectorize prediction *input_raster* via GRASS and fill gaps to the marine
-    vanntyper outline.
+    """Vectorize prediction *input_raster* via GRASS (``r.to.vect -s`` + ``v.generalize``).
 
     Parameters
     ----------
@@ -180,6 +180,9 @@ def with_grass(
         Merged prediction raster (e.g. ``norge_merged.tif``).
     output_gpkg:
         Destination GeoPackage path.
+    quiet:
+        Capture the GRASS output instead of printing it (used for parallel tiles);
+        it is shown only when GRASS fails.
     """
     input_raster = Path(input_raster).resolve()
     output_gpkg = Path(output_gpkg).resolve()
@@ -197,7 +200,8 @@ def with_grass(
             f"Could not determine EPSG code from raster projection: {input_raster}"
         )
 
-    print(f"Vectorizing {input_raster.name} (EPSG:{epsg}) …")
+    if not quiet:
+        print(f"Vectorizing {input_raster.name} (EPSG:{epsg}) …")
     proc = subprocess.run(
         [
             "grass",
@@ -210,17 +214,131 @@ def with_grass(
             str(input_raster),
             str(output_gpkg),
         ],
+        capture_output=quiet,
+        text=True,
     )
-    # Output is not captured so GRASS progress reaches the terminal.
     if proc.returncode != 0:
-        raise RuntimeError(
-            f"GRASS vectorization failed (exit {proc.returncode}) for {input_raster}; "
-            "see GRASS output above."
-        )
+        detail = f"\n{(proc.stdout or '')[-2000:]}{(proc.stderr or '')[-2000:]}" if quiet else " see GRASS output above."
+        raise RuntimeError(f"GRASS vectorization failed (exit {proc.returncode}) for {input_raster};{detail}")
 
-    print(f"Done → {output_gpkg}")
+    if not quiet:
+        print(f"Done → {output_gpkg}")
     return output_gpkg
 
+
+def merge_across_seams(gdf: gpd.GeoDataFrame, xs, ys, class_col: str = "class_int",
+                       tol: float = 1e-6) -> gpd.GeoDataFrame:
+    """Union same-class polygons that were cut apart by tile edges.
+
+    *xs* / *ys* are the x / y coordinates of the internal tile edges. A polygon whose
+    bounding box ends on such an edge is a candidate; candidates of the same class that
+    share a border (not just a point) are joined. Within a tile, same-class polygons
+    never touch (the vectorisation merges them), so only cut pieces are joined.
+    """
+    geoms = gdf.geometry.values
+    b = shapely.bounds(geoms)
+    on = np.zeros(len(gdf), dtype=bool)
+    for x in xs:
+        on |= (np.abs(b[:, 0] - x) < tol) | (np.abs(b[:, 2] - x) < tol)
+    for y in ys:
+        on |= (np.abs(b[:, 1] - y) < tol) | (np.abs(b[:, 3] - y) < tol)
+    cand = np.flatnonzero(on)
+    if len(cand) < 2:
+        return gdf.reset_index(drop=True)
+
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    cg = geoms[cand]
+    cls = gdf[class_col].to_numpy()[cand]
+    a, c = STRtree(cg).query(cg, predicate="intersects")
+    pair = (a < c) & (cls[a] == cls[c])
+    a, c = a[pair], c[pair]
+    shares_edge = shapely.length(shapely.intersection(cg[a], cg[c])) > tol
+    a, c = a[shares_edge], c[shares_edge]
+    _, label = connected_components(coo_matrix((np.ones(len(a)), (a, c)), shape=(len(cand), len(cand))), directed=False)
+
+    groups = pd.Series(np.arange(len(cand))).groupby(label).apply(np.asarray)
+    multi = [g for g in groups if len(g) > 1]
+    merged_rows = gdf.iloc[[cand[g[0]] for g in multi]].copy()
+    merged_rows[gdf.geometry.name] = [shapely.union_all(cg[g]) for g in multi]
+    drop = np.zeros(len(gdf), dtype=bool)
+    for g in multi:
+        drop[cand[g]] = True
+    out = pd.concat([gdf[~drop], merged_rows], ignore_index=True)
+    return _single_polygons(gpd.GeoDataFrame(out, geometry=gdf.geometry.name, crs=gdf.crs)).reset_index(drop=True)
+
+
+def with_grass_tiled(
+    input_raster: Path | str,
+    output_gpkg: Path | str,
+    tile_px: int = 2000,
+    halo_px: int = 100,
+    processes: int = 4,
+    class_col: str = "class_int",
+) -> Path:
+    """:func:`with_grass` on tiles of *tile_px* x *tile_px* pixels in parallel GRASS sessions.
+
+    ``v.generalize`` slows down far faster than the map grows, so a national raster in
+    tiles is much quicker than in one piece. Each tile is vectorised with a *halo_px*
+    margin and then clipped exactly to its own area, so the smoothing at the tile's
+    border falls in the discarded margin and neighbouring pieces meet exactly on the
+    tile edge; pieces cut by tile edges are joined again (:func:`merge_across_seams`).
+    Tiles without data are skipped. Writes layer ``bunntyper`` with *class_col*, like
+    :func:`with_grass`.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    import rasterio
+    from rasterio.windows import Window
+
+    input_raster = Path(input_raster).resolve()
+    output_gpkg = Path(output_gpkg).resolve()
+    work = Path(tempfile.mkdtemp(prefix="grass_tiles_", dir=output_gpkg.parent))
+    tiles = []
+    with rasterio.open(input_raster) as src:
+        t, nodata, W, H = src.transform, src.nodata, src.width, src.height
+        for row0 in range(0, H, tile_px):
+            for col0 in range(0, W, tile_px):
+                w, h = min(tile_px, W - col0), min(tile_px, H - row0)
+                if nodata is not None and not (src.read(1, window=Window(col0, row0, w, h)) != nodata).any():
+                    continue
+                r0, c0 = max(0, row0 - halo_px), max(0, col0 - halo_px)
+                r1, c1 = min(H, row0 + h + halo_px), min(W, col0 + w + halo_px)
+                tif = work / f"tile_{row0}_{col0}.tif"
+                gdal.Translate(str(tif), str(input_raster), srcWin=[c0, r0, c1 - c0, r1 - r0],
+                               creationOptions=["COMPRESS=LZW"])
+                core = shapely.box(t.c + col0 * t.a, t.f + (row0 + h) * t.e, t.c + (col0 + w) * t.a, t.f + row0 * t.e)
+                tiles.append((tif, work / f"tile_{row0}_{col0}.gpkg", core))
+        xs = [t.c + c * t.a for c in range(tile_px, W, tile_px)]
+        ys = [t.f + r * t.e for r in range(tile_px, H, tile_px)]
+
+    print(f"Vectorizing {input_raster.name} in {len(tiles)} tiles ({processes} at a time) …")
+    done = 0
+    with ThreadPoolExecutor(max_workers=processes) as ex:
+        for _ in ex.map(lambda tile: with_grass(tile[0], tile[1], quiet=True), tiles):
+            done += 1
+            print(f"\r  GRASS tiles: {done}/{len(tiles)}", end="", flush=True)
+    print()
+
+    parts = []
+    for _, gpkg, core in tiles:
+        g = gpd.read_file(gpkg, columns=[class_col])
+        g = g[g.intersects(core)]
+        geoms = g.geometry.values
+        inside = shapely.within(geoms, core)
+        geoms[~inside] = [_to_polygons(x) for x in shapely.intersection(geoms[~inside], core)]
+        parts.append(_single_polygons(g.set_geometry(geoms)))
+    gdf = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=parts[0].crs)
+    n_before = len(gdf)
+    gdf = merge_across_seams(gdf, xs, ys, class_col=class_col)
+    print(f"Joined pieces across tile edges: {n_before:,} -> {len(gdf):,} polygons")
+    gdf.to_file(output_gpkg, layer="bunntyper", driver="GPKG")
+    for p in work.iterdir():
+        p.unlink()
+    work.rmdir()
+    print(f"Done → {output_gpkg}")
+    return output_gpkg
 
 if __name__ == "__main__":
     import argparse
