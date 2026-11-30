@@ -89,7 +89,8 @@ def grid_subdivide(
     out = gpd.GeoDataFrame(
         pd.concat(parts, ignore_index=True), crs=gdf.crs
     )
-    out = out[~out.geometry.is_empty & out.geometry.notna()]
+    g = out.geometry.values
+    out = out[~(shapely.is_missing(g) | shapely.is_empty(g))]
     out = out.explode(index_parts=False).reset_index(drop=True)
     out = out[out.geom_type.isin(["Polygon", "MultiPolygon"])].reset_index(drop=True)
     return out

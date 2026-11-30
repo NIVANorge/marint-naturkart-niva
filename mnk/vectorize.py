@@ -664,7 +664,8 @@ def intersect_layers(
         data[name] = right[c].values[right_idxs]
 
     result = gpd.GeoDataFrame(data, geometry=pieces, crs=left.crs)
-    result = result[~result.geometry.is_empty & result.geometry.notna()]
+    g = result.geometry.values
+    result = result[~(shapely.is_missing(g) | shapely.is_empty(g))]
     return result.reset_index(drop=True)
 
 
