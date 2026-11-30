@@ -392,14 +392,22 @@ def reclassify_seabee(pieces: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return pieces[pieces["nin_kode_fkid"].notna()]
 
 
+def set_toerfall_innenfor(pieces: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Mark pieces inside the kartverket tørrfall as ``innenfor``, with its datakilde token."""
+    return pieces.assign(**{
+        R.COL_TOERFALL: R.NKM_TOERFALL["innenfor"],
+        "datakilde": set_kilde(pieces["datakilde"], SOURCE_TOERFALL_KARTVERKET),
+    })
+
+
 def finalize(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """Derive the remaining nin_flate_NK fields and reduce to the canonical schema.
 
     Sets ``opphav_kode``, ``nkm_prosess`` (from ``nin_kode_fkid``),
     ``metode_klassifisering`` (from ``datakilde``) and, when the per-axis
     usikkerhet columns are present, ``nkm_usikkerhetsklasse`` as their worst.
-    Columns not in :data:`NIN_FLATE_COLUMNS` (working columns, the SeaBee
-    ``klasse``, ...) are dropped.
+    Columns not in :data:`NIN_FLATE_COLUMNS` (working columns and the input
+    ``klasse``; the SeaBee class is kept as ``nkm_seabee_klasse``) are dropped.
     """
     out = gdf.copy()
     out["opphav_kode"] = OPPHAV_KODE

@@ -1,4 +1,5 @@
 import geopandas as gpd
+import pandas as pd
 import pytest
 from shapely.geometry import box
 
@@ -49,3 +50,15 @@ def test_update_map_covers_all_codes():
     assert set(values[R.COL_SALINITET].values()) == set(R.NKM_SALINITET.values())
     assert set(values[R.COL_SUBSTRAT].values()) == set(R.NKM_SUBSTRAT.values())
     assert set(values[R.COL_TOERFALL].values()) == set(R.NKM_TOERFALL.values())
+
+
+def test_set_toerfall_innenfor_sets_class_and_kilde():
+    from mnk.attributes import SOURCE_SUBSTRAT_NIVA, SOURCE_TOERFALL_KARTVERKET, build_datakilde, set_toerfall_innenfor
+
+    tf = pd.Series([R.NKM_TOERFALL["utenfor"]] * 2)
+    p = gpd.GeoDataFrame({R.COL_TOERFALL: tf, "datakilde": build_datakilde(SOURCE_SUBSTRAT_NIVA, tf)},
+                         geometry=[box(0, 0, 1, 1), box(1, 0, 2, 1)], crs="EPSG:25833")
+    out = set_toerfall_innenfor(p)
+    assert (out[R.COL_TOERFALL] == R.NKM_TOERFALL["innenfor"]).all()
+    assert all(d.endswith(SOURCE_TOERFALL_KARTVERKET) for d in out["datakilde"])
+    assert (p[R.COL_TOERFALL] == R.NKM_TOERFALL["utenfor"]).all()
