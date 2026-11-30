@@ -7,8 +7,9 @@ Rekkefølge (senere steg trumfer tidligere):
 1. Nisjemodell (03)
 2. Fjernmåling SeaBee (04)
 3. Direkte: NA-MC08 Marint bunnsystem preget av oksygenmangel (05)
-4. Direkte: NA-MJ01 Taretrålingsbunn (05)
-5. Oppdeling i SSB 1 km rutenett → `marint-naturkart` (05)
+4. Direkte: NA-MB03 Korallrev (05)
+5. Direkte: NA-MJ01 Taretrålingsbunn (05)
+6. Oppdeling i SSB 1 km rutenett → `marint-naturkart` (05)
 
 Verdier på kantene er kodene i datasettets `nkm_*`-kolonner (forklaring i parentes).
 
@@ -92,22 +93,27 @@ flowchart TD
     n29{"Innenfor Marine vanntyper oksygenfattig<br/>Type ∈ 01a, 02a, 03a<br/>og nkm_lys = y / 0abcde<br/>og nkm_lm-tv = LM-TV_0?"}
     n30["NA-MC08<br/>Marint bunnsystem preget av oksygenmangel<br/>prosess C · NKM_direkte_oksygenmangel<br/>nkm_* uendret"]
     n29 -->|"ja"| n30
-    n31{"Innenfor taretraling_polygons_2020-2025_2026-11-15.gpkg?"}
+    n31{"Innenfor Korallrev (500 m buffer)<br/>og nkm_lm-tv = LM-TV_0?"}
     n30 --> n31
     n29 -->|"nei"| n31
-    n32["NA-MJ01<br/>Taretrålingsbunn<br/>prosess J · NKM_direkte_taretralingsbunn<br/>nkm_* uendret"]
+    n32["NA-MB03<br/>Korallrev<br/>prosess B · NKM_direkte_korallrev<br/>nkm_* uendret"]
     n31 -->|"ja"| n32
-    n33["behold type"]
+    n33{"Innenfor taretraling_polygons_2020-2025_2026-11-15_seamask.gpkg?"}
+    n32 --> n33
     n31 -->|"nei"| n33
-    n34(["ferdig klassifisert"])
-    n32 --> n34
-    n33 --> n34
+    n34["NA-MJ01<br/>Taretrålingsbunn<br/>prosess J · NKM_direkte_taretralingsbunn<br/>nkm_* uendret"]
+    n33 -->|"ja"| n34
+    n35["behold type"]
+    n33 -->|"nei"| n35
+    n36(["ferdig klassifisert"])
+    n34 --> n36
+    n35 --> n36
     end
     NM --> n29
     n4 --> n29
     n5 --> n29
-    n35[/"5. SSB 1 km rutenett → marint-naturkart"/]
-    n34 --> n35
+    n37[/"5. SSB 1 km rutenett → marint-naturkart"/]
+    n36 --> n37
 
     classDef drop fill:#f8d7da,stroke:#c00,color:#600;
     classDef veg fill:#d4f4c0,stroke:#2b8a3e,color:#1b4332;
@@ -122,10 +128,11 @@ flowchart TD
     class n6,n7,n8 override;
     class n15,n16,n17,n20,n21,n22 salt;
     class n26,n27,n28 brakk;
-    class n30,n32 direkte;
+    class n30,n32,n34 direkte;
 ```
 
 | nin_kode_fkid | NiN_name | url | utvalg | filter nkm_* | metode_klassifisering |
 |---|---|---|---|---|---|
 | NA-MC08 | Marint bunnsystem preget av oksygenmangel | `gs://niva-geodata/MarintNaturKart/input/mdir/NyTypologi2022.geo.parquet` | `Type` ∈ 01a, 02a, 03a | `nkm_lys` ∈ y, 0abcde; `nkm_lm-tv` ∈ LM-TV_0 | `NKM_direkte_oksygenmangel` |
-| NA-MJ01 | Taretrålingsbunn | `gs://niva-geodata/MarintNaturKart/input/niva/taretraling_polygons_2020-2025_2026-11-15.gpkg` | alle | alle | `NKM_direkte_taretralingsbunn` |
+| NA-MB03 | Korallrev | `gs://niva-geodata/MarintNaturKart/results/korallrev_500m_buffer.gpkg` | alle | `nkm_lm-tv` ∈ LM-TV_0 | `NKM_direkte_korallrev` |
+| NA-MJ01 | Taretrålingsbunn | `gs://niva-geodata/MarintNaturKart/results/taretraling_polygons_2020-2025_2026-11-15_seamask.gpkg` | alle | alle | `NKM_direkte_taretralingsbunn` |

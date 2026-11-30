@@ -21,7 +21,7 @@ def test_korallrev_rule():
     rule = next(r for r in R.DIRECT_RULES if r["nin_kode_fkid"] == "NA-MB03")
     assert R.NIN_NAMES["NA-MB03"] == "Korallrev"
     assert A.NKM_PROSESS["NA-MB03"] == "B"
-    assert rule["buffer_m"] == 500
+    assert "buffer_m" not in rule  # the dataset is already buffered by 500 m
     assert rule["where"] == {R.COL_TOERFALL: [R.NKM_TOERFALL["utenfor"]]}
     order = [r["nin_kode_fkid"] for r in R.DIRECT_RULES]
     assert order.index("NA-MC08") < order.index("NA-MB03") < order.index("NA-MJ01")
