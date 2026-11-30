@@ -78,9 +78,10 @@ nisjemodell-vector = "papermill notebooks/03b_nisjemodell_vector.ipynb notebooks
 nisjemodell = { depends-on = ["nisjemodell-raster", "nisjemodell-vector"] }
 combine-remote-sensing = "papermill notebooks/04_combine_remote_sensing_habitat.ipynb notebooks/04_combine_remote_sensing_habitat.ipynb"
 combine-direct = "papermill notebooks/05_combine_direct.ipynb notebooks/05_combine_direct.ipynb"
-combine = { depends-on = ["combine-remote-sensing", "combine-direct"] }
-rerun-from-vector = { depends-on = ["nisjemodell-vector", "combine-remote-sensing", "combine-direct"] }
-rerun-from-raster = { depends-on = ["nisjemodell-raster", "nisjemodell-vector", "combine-remote-sensing", "combine-direct"] }
+final-datasets = "papermill notebooks/06_final_datasets.ipynb notebooks/06_final_datasets.ipynb"
+combine = { depends-on = ["combine-remote-sensing", "combine-direct", "final-datasets"] }
+rerun-from-vector = { depends-on = ["nisjemodell-vector", "combine-remote-sensing", "combine-direct", "final-datasets"] }
+rerun-from-raster = { depends-on = ["nisjemodell-raster", "nisjemodell-vector", "combine-remote-sensing", "combine-direct", "final-datasets"] }
 prepare-salinity = "python -c 'import mnk.sources; mnk.sources.prepare_brakkvann()'"
 prepare-depth-points = "python -c 'import mnk.sources; mnk.sources.prepare_depth_point_data()'"
 prepare-sea-depth = "python -c 'import mnk.sources; mnk.sources.prepare_sea_basis_depth_data()'"
