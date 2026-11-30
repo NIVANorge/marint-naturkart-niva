@@ -19,7 +19,7 @@ from sqlalchemy import create_engine
 
 from mnk.attributes import USIKKERHET_AXIS_COLS, USIKKERHET_KLASSER
 
-# Decision-margin thresholds for the nisjemodell usikkerhet (NKM_nisjedata_kvalitet).
+# Decision-margin thresholds for the nisjemodell usikkerhet (NKM_modell_utbredelse).
 # A NiN class flips when a continuous driver crosses a threshold, so a small
 # margin means the pixel sits near a class boundary and is uncertain.
 # (lav >= first, høy < second); between the two is medium.

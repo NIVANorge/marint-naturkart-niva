@@ -146,7 +146,7 @@ def test_apply_seabee_rock_sets_substrate_light_and_their_usikkerhet():
     assert out["datakilde"] == " | ".join(
         [A.SOURCE_LYS_SEABEE, A.SOURCE_SALINITET_HI, A.SOURCE_SUBSTRAT_SEABEE]
     )
-    assert out["metode_usikkerhet"] == "NKM_satelitt_habitat|NKM_nisjedata_kvalitet"
+    assert out["metode_usikkerhet"] == "NKM_modell_satellitt|NKM_modell_utbredelse"
 
 
 @pytest.mark.parametrize(
@@ -165,12 +165,12 @@ def test_apply_seabee_class_without_overrides_keeps_niche_axes():
     out = A.apply_seabee(g).iloc[0]
     for col in (LYS, SAL, SUB, TF, "datakilde", "nkm_usikkerhet_substrat", "nkm_usikkerhet_lys"):
         assert out[col] == g.iloc[0][col]
-    assert out["metode_usikkerhet"] == "NKM_nisjedata_kvalitet"
+    assert out["metode_usikkerhet"] == "NKM_modell_utbredelse"
 
 
 def test_apply_seabee_without_niche_usikkerhet_is_habitat_only():
     g = _seabee_pieces(["ROCK"], ["lav"], sal_u=None)
-    assert A.apply_seabee(g)["metode_usikkerhet"].iloc[0] == "NKM_satelitt_habitat"
+    assert A.apply_seabee(g)["metode_usikkerhet"].iloc[0] == "NKM_modell_satellitt"
 
 
 def test_apply_seabee_missing_seabee_usikkerhet_gives_na_axes():
@@ -182,7 +182,7 @@ def test_apply_seabee_works_without_usikkerhet_columns():
     g = _niche(8, klasse=["ROCK"], _usikkerhet=["lav"])
     out = A.apply_seabee(g).iloc[0]
     assert out["nkm_usikkerhet_substrat"] == "lav"
-    assert out["metode_usikkerhet"] == "NKM_satelitt_habitat"
+    assert out["metode_usikkerhet"] == "NKM_modell_satellitt"
 
 
 def test_apply_seabee_then_classify():
@@ -198,7 +198,7 @@ def test_finalize_derives_fields_and_orders_columns():
     g["nkm_usikkerhet_substrat"] = pd.array(["lav", None], dtype="string")
     g["nkm_usikkerhet_lys"] = pd.array(["høy", None], dtype="string")
     g["nkm_usikkerhet_salinitet"] = pd.array(["lav", None], dtype="string")
-    g["metode_usikkerhet"] = A.METODE_USIKKERHET_NISJEDATA
+    g["metode_usikkerhet"] = A.METODE_USIKKERHET_UTBREDELSESMODELL
     out = A.finalize(g)
     assert list(out.columns) == [c for c in A.NIN_FLATE_COLUMNS if c in out.columns] + ["geometry"]
     assert "_junk" not in out and "nin_int" not in out

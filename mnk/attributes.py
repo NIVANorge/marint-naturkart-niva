@@ -39,8 +39,8 @@ OPPHAV_KODE = "NKM"
 
 OBS_SUBSTRAT_KILDE = "substrat_kartlagt_ngu"
 
-METODE_USIKKERHET_NISJEDATA = "NKM_nisjedata_kvalitet"
-METODE_USIKKERHET_HABITAT = "NKM_satelitt_habitat"
+METODE_USIKKERHET_UTBREDELSESMODELL = "NKM_modell_utbredelse"
+METODE_USIKKERHET_HABITAT = "NKM_modell_satellitt"
 
 # Source provenance tokens (datamodell style ``<akse>_<metode>_<kilde>``), joined
 # per polygon with SOURCE_SEP into the ``datakilde`` attribute. ``kartlagt`` =
@@ -367,10 +367,10 @@ def apply_seabee(
     out["nkm_seabee_klasse"] = klasse.astype("string")
     sa_fa = {k: R.NKM_SA_FA[v] for k, v in R.SEABEE_SA_FA_OVERRIDE.items()}
     out[R.COL_SA_FA] = klasse.map(sa_fa).astype("string")
-    both = METODE_SEP.join([METODE_USIKKERHET_HABITAT, METODE_USIKKERHET_NISJEDATA])
+    both = METODE_SEP.join([METODE_USIKKERHET_HABITAT, METODE_USIKKERHET_UTBREDELSESMODELL])
     metode = np.select(
         [seabee_axis & niche_axis, seabee_axis, niche_axis],
-        [both, METODE_USIKKERHET_HABITAT, METODE_USIKKERHET_NISJEDATA],
+        [both, METODE_USIKKERHET_HABITAT, METODE_USIKKERHET_UTBREDELSESMODELL],
         default="",
     )
     out["metode_usikkerhet"] = pd.Series(metode, index=out.index).replace("", pd.NA).astype("string")

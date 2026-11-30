@@ -52,7 +52,7 @@ def _03b():
     for col in A.USIKKERHET_AXIS_COLS:
         nin[col] = pd.array(["medium"] * len(nin), dtype="string")
     nin["nkm_usikkerhet_salinitet"] = pd.array(["høy"] * len(nin), dtype="string")
-    nin["metode_usikkerhet"] = A.METODE_USIKKERHET_NISJEDATA
+    nin["metode_usikkerhet"] = A.METODE_USIKKERHET_UTBREDELSESMODELL
     return A.finalize(A.classify(nin))
 
 
@@ -115,7 +115,7 @@ def test_04_seabee_sets_its_axes_and_keeps_niche_salinity():
             "lav", "lav", "høy"
         )
         assert r["nkm_usikkerhetsklasse"] == "høy"
-        assert r["metode_usikkerhet"] == "NKM_satelitt_habitat|NKM_nisjedata_kvalitet"
+        assert r["metode_usikkerhet"] == "NKM_modell_satellitt|NKM_modell_utbredelse"
         assert r["metode_klassifisering"] == "NKM_modell_satellitt|NKM_modell_salinitet"
     untouched = _at(out, 14, 5)
     assert untouched["nin_kode_fkid"] == "NA-MA06"
