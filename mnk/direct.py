@@ -126,12 +126,30 @@ def _groups(tx, ty) -> dict[tuple[int, int], np.ndarray]:
     return {(int(x), int(y)): v for (x, y), v in idx.items()}
 
 
+def clip_to_rect(geoms: np.ndarray, xmin, ymin, xmax, ymax) -> np.ndarray:
+    """:func:`shapely.clip_by_rect`, keeping a geometry whole where GEOS cannot clip it.
+
+    GEOS fails on some degenerate polygons ("Invalid number of points in LinearRing").
+    A foreign row kept whole only finds real adjacencies, so the result stays exact.
+    """
+    try:
+        return shapely.clip_by_rect(geoms, xmin, ymin, xmax, ymax)
+    except shapely.errors.GEOSException:
+        out = np.empty(len(geoms), dtype=object)
+        for i, geom in enumerate(geoms):
+            try:
+                out[i] = shapely.clip_by_rect(geom, xmin, ymin, xmax, ymax)
+            except shapely.errors.GEOSException:
+                out[i] = geom
+        return out
+
+
 def write_chunk(out: gpd.GeoDataFrame, home_path, foreign_path, tile_size: float) -> dict:
     """Write one processed chunk as home rows and foreign (clipped) rows, grouped by tile.
 
     Returns the chunk summary used by :func:`label_regions` and :func:`write_ungridded`.
     """
-    g = out.geometry.values
+    g = out.geometry.to_numpy()
     b = shapely.bounds(g)
     hx = _tile_of((b[:, 0] + b[:, 2]) / 2, tile_size)
     hy = _tile_of((b[:, 1] + b[:, 3]) / 2, tile_size)
@@ -163,7 +181,7 @@ def write_chunk(out: gpd.GeoDataFrame, home_path, foreign_path, tile_size: float
         with pq.ParquetWriter(foreign_path, FOREIGN_SCHEMA, compression="snappy") as w:
             for (x, y), idx in _groups(tx, ty).items():
                 r = rows[idx]
-                clipped = shapely.clip_by_rect(
+                clipped = clip_to_rect(
                     g[r], x * tile_size - CLIP_MARGIN, y * tile_size - CLIP_MARGIN,
                     (x + 1) * tile_size + CLIP_MARGIN, (y + 1) * tile_size + CLIP_MARGIN,
                 )

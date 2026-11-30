@@ -141,3 +141,18 @@ def test_chunk_away_from_masks_is_untouched(tmp_path):
     out = D.apply_rules(gdf, masks)
     assert out["nin_kode_fkid"].tolist() == gdf["nin_kode_fkid"].tolist()
     assert out.area.sum() == pytest.approx(1)
+
+
+def test_clip_to_rect_keeps_geometries_geos_cannot_clip(monkeypatch):
+    bad = box(0, 0, 4, 4)
+    clip = shapely.clip_by_rect
+
+    def fails_on_bad(geom, *rect):
+        if isinstance(geom, np.ndarray) or geom.equals(bad):
+            raise shapely.errors.GEOSException("Invalid number of points in LinearRing found 3")
+        return clip(geom, *rect)
+
+    monkeypatch.setattr(shapely, "clip_by_rect", fails_on_bad)
+    out = D.clip_to_rect(np.array([box(0, 0, 10, 10), bad]), 0, 0, 5, 5)
+    assert out[0].equals(box(0, 0, 5, 5))
+    assert out[1] is bad
