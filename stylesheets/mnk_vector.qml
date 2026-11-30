@@ -4,8 +4,8 @@
   nin_kode_fkid field (NiN hovedtype), per datamodell_silver_nin_flate_NK.xlsx (k_hovedtype).
   Colors are the official k_hovedtype.hex values. MA02 and MA04 have no hex set in the
   datamodel and use clearly-marked fallback colors. NA-MB02 uses its official hex
-  (#A7FD67); NA-MF01, NA-MC08 and NA-MJ01 have no hex in the datamodel and use
-  fallback colors (#4CA03C, #8B3A3A, #E8A33D). The environmental axes (lys/salinitet/
+  (#A7FD67); NA-MF01, NA-MC08, NA-MJ01 and NA-MB03 have no hex in the datamodel and use
+  fallback colors (#4CA03C, #8B3A3A, #E8A33D, #FF7F50). The environmental axes (lys/salinitet/
   substrat/toerfall) are separate attribute fields and are not styled here.
 -->
 <qgis version="3.34" styleCategories="Symbology" simplifyLocal="1" simplifyAlgorithm="0" simplifyDrawingHints="1" simplifyDrawingTol="1" simplifyMaxScale="1" readOnly="0" maxScale="0" minScale="1e+08">
@@ -23,6 +23,7 @@
       <category value="NA-MB02" symbol="10" label="NA-MB02 Saltvanns-undervannseng" type="string" render="true"/>
       <category value="NA-MF01" symbol="11" label="NA-MF01 Brakkvanns-undervannseng (fallback-farge)" type="string" render="true"/>
       <category value="NA-MC08" symbol="12" label="NA-MC08 Marint bunnsystem preget av oksygenmangel (fallback-farge)" type="string" render="true"/>
+      <category value="NA-MB03" symbol="14" label="NA-MB03 Korallrev (fallback-farge)" type="string" render="true"/>
       <category value="NA-MJ01" symbol="13" label="NA-MJ01 Taretrålingsbunn (fallback-farge)" type="string" render="true"/>
       <category value="" symbol="9" label="Annet / uten nin_kode_fkid" type="string" render="true"/>
     </categories>
@@ -187,6 +188,18 @@
         <layer class="SimpleFill" enabled="1" locked="0" pass="0">
           <Option type="Map">
             <Option name="color" type="QString" value="232,163,61,255"/>
+            <Option name="outline_color" type="QString" value="35,35,35,0"/>
+            <Option name="outline_style" type="QString" value="no"/>
+            <Option name="outline_width" type="QString" value="0.26"/>
+            <Option name="outline_width_unit" type="QString" value="MM"/>
+            <Option name="style" type="QString" value="solid"/>
+          </Option>
+        </layer>
+      </symbol>
+      <symbol name="14" type="fill" alpha="1" frame_rate="10" is_animated="0" clip_to_extent="1" force_rhr="0">
+        <layer class="SimpleFill" enabled="1" locked="0" pass="0">
+          <Option type="Map">
+            <Option name="color" type="QString" value="255,127,80,255"/>
             <Option name="outline_color" type="QString" value="35,35,35,0"/>
             <Option name="outline_style" type="QString" value="no"/>
             <Option name="outline_width" type="QString" value="0.26"/>
