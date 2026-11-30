@@ -84,3 +84,34 @@ def test_reclassify_seabee_classifies_and_drops_non_marine():
     g["_usikkerhet"] = ["lav", "lav"]
     out = A.reclassify_seabee(g)
     assert out["nin_kode_fkid"].tolist() == ["NA-MA02"]
+
+
+@pytest.mark.parametrize("processes", [1, 2])
+def test_subtract_layer_tiled_equals_subtract_layer(processes):
+    from mnk.vectorize import subtract_layer, subtract_layer_tiled
+
+    base, mask = _data()
+    ref = subtract_layer(base, mask, workers=1)
+    tiled = subtract_layer_tiled(base, mask, tile_size=20, processes=processes, progress=False)
+    assert _signature(tiled) == _signature(ref)
+    assert list(tiled.columns) == list(ref.columns)
+
+
+def test_subtract_layer_tiled_without_overlap_keeps_rows():
+    from mnk.vectorize import subtract_layer_tiled
+
+    base = gpd.GeoDataFrame({"v": [1, 2]}, geometry=[box(0, 0, 1, 1), box(500, 500, 501, 501)], crs=CRS)
+    clip = gpd.GeoDataFrame(geometry=[box(0.5, 0, 2, 1)], crs=CRS)
+    out = subtract_layer_tiled(base, clip, tile_size=100, processes=1, progress=False)
+    assert sorted(out["v"]) == [1, 2]
+    assert out.area.sum() == pytest.approx(1.5)
+
+
+def test_subtract_layer_bbox_clip_keeps_the_exact_result():
+    from mnk.vectorize import subtract_layer
+
+    # A large clip polygon reaching far beyond the base polygon's bounding box.
+    base = gpd.GeoDataFrame({"v": [1]}, geometry=[box(0, 0, 10, 10)], crs=CRS)
+    clip = gpd.GeoDataFrame(geometry=[box(5, -100, 200, 100), box(-3, 2, 2, 4)], crs=CRS)
+    out = subtract_layer(base, clip, workers=1)
+    assert out.area.sum() == pytest.approx(100 - 50 - 4)

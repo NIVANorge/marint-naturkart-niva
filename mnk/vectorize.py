@@ -582,6 +582,8 @@ def subtract_layer(
 
     def _diff(item):
         g_i, geom, clips = item
+        # Only the part of each clip polygon inside geom's bounding box can matter.
+        clips = shapely.intersection(clips, shapely.box(*geom.bounds))
         return g_i, _to_polygons(geom.difference(shapely.union_all(clips)))
 
     total = len(work)
@@ -778,6 +780,88 @@ def overlay_update(
     return gpd.GeoDataFrame(out, geometry=geom, crs=base.crs)
 
 
+def _tile_groups(geoms, tile_size: float) -> list[np.ndarray]:
+    """Row indices per *tile_size* tile, each geometry in the tile of its representative point."""
+    rep = shapely.point_on_surface(geoms)
+    tile = pd.factorize(pd.MultiIndex.from_arrays([
+        np.floor(shapely.get_x(rep) / tile_size).astype(np.int64),
+        np.floor(shapely.get_y(rep) / tile_size).astype(np.int64),
+    ]))[0]
+    order = np.argsort(tile, kind="stable")
+    return np.split(order, np.flatnonzero(np.diff(tile[order])) + 1) if len(order) else []
+
+
+def _run_tiles(fn, tasks, processes: int, done) -> None:
+    """Run ``fn(task)`` for ``(key, task)`` pairs, calling ``done(key, result)`` for each.
+
+    In spawned worker processes when *processes* > 1, with at most twice as many tasks
+    in flight as processes so memory stays bounded; *fn* must be importable.
+    """
+    if processes <= 1:
+        for k, task in tasks:
+            done(k, fn(task))
+        return
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    from multiprocessing import get_context
+
+    with ProcessPoolExecutor(max_workers=processes, mp_context=get_context("spawn")) as ex:
+        running = {}
+        for k, task in tasks:
+            if len(running) >= 2 * processes:
+                finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                for f in finished:
+                    done(running.pop(f), f.result())
+            running[ex.submit(fn, task)] = k
+        for f in wait(running).done:
+            done(running.pop(f), f.result())
+
+
+def _subtract_tile(task):
+    """Worker for :func:`subtract_layer_tiled`."""
+    gdf, clip_gdf = task
+    return subtract_layer(gdf, clip_gdf, workers=1)
+
+
+def subtract_layer_tiled(
+    gdf: gpd.GeoDataFrame,
+    clip_gdf: gpd.GeoDataFrame,
+    *,
+    tile_size: float = 20_000.0,
+    processes: int = 4,
+    progress: bool = True,
+) -> gpd.GeoDataFrame:
+    """:func:`subtract_layer` tile by tile in parallel processes; same result.
+
+    Each *gdf* polygon belongs to the tile (``tile_size`` metres) of its representative
+    point and is processed with every *clip_gdf* polygon touching the bounding box of
+    its tile's polygons. Worker processes scale where threads do not (GEOS operations
+    in many threads of one process contend with each other).
+    """
+    groups = _tile_groups(gdf.geometry.values, tile_size)
+    tree = STRtree(clip_gdf.geometry.values)
+
+    def tasks():
+        for k, idx in enumerate(groups):
+            sub = gdf.iloc[idx]
+            near = np.sort(tree.query(shapely.box(*sub.total_bounds)))
+            yield k, (sub, clip_gdf.iloc[near])
+
+    results: dict[int, gpd.GeoDataFrame] = {}
+
+    def done(k, result):
+        results[k] = result
+        if progress:
+            print(f"\r  subtract_layer_tiled: {len(results):,}/{len(groups):,} tiles", end="", flush=True)
+
+    _run_tiles(_subtract_tile, tasks(), processes, done)
+    if progress:
+        print()
+    parts = [results[k] for k in sorted(results)]
+    if not parts:
+        return gdf.iloc[0:0].reset_index(drop=True)
+    return gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry=gdf.geometry.name, crs=gdf.crs)
+
+
 def _overlay_tile(task):
     """Worker for :func:`overlay_update_tiled`: one tile, written to parquet."""
     base, mask, update, where, dissolve, out_path = task
@@ -808,20 +892,11 @@ def overlay_update_tiled(
     notebook), as it is sent to the worker processes; ``processes <= 1`` runs in this
     process. Returns the part paths in tile order.
     """
-    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
-    from multiprocessing import get_context
-
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     ok = np.ones(len(base), dtype=bool) if where is None else np.asarray(where, dtype=bool)
 
-    rep = shapely.point_on_surface(base.geometry.values)
-    tile = pd.factorize(pd.MultiIndex.from_arrays([
-        np.floor(shapely.get_x(rep) / tile_size).astype(np.int64),
-        np.floor(shapely.get_y(rep) / tile_size).astype(np.int64),
-    ]))[0]
-    order = np.argsort(tile, kind="stable")
-    groups = np.split(order, np.flatnonzero(np.diff(tile[order])) + 1) if len(order) else []
+    groups = _tile_groups(base.geometry.values, tile_size)
     mask_tree = STRtree(mask.geometry.values)
 
     def tasks():
@@ -840,20 +915,7 @@ def overlay_update_tiled(
         if progress:
             print(f"\r  overlay_update_tiled: {len(paths):,}/{len(groups):,} tiles, {rows:,} rows", end="", flush=True)
 
-    if processes <= 1:
-        for k, task in tasks():
-            done(k, _overlay_tile(task))
-    else:
-        with ProcessPoolExecutor(max_workers=processes, mp_context=get_context("spawn")) as ex:
-            running = {}
-            for k, task in tasks():
-                if len(running) >= 2 * processes:
-                    finished, _ = wait(running, return_when=FIRST_COMPLETED)
-                    for f in finished:
-                        done(running.pop(f), f.result())
-                running[ex.submit(_overlay_tile, task)] = k
-            for f in wait(running).done:
-                done(running.pop(f), f.result())
+    _run_tiles(_overlay_tile, tasks(), processes, done)
     if progress:
         print()
     return [Path(paths[k]) for k in sorted(paths)]
