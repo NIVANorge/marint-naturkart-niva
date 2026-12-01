@@ -17,6 +17,7 @@ from mnk.utils import write_geoparquet
 
 CRS = "EPSG:25833"
 RULES = [
+    {"nin_kode_fkid": None, "where": None},
     {"nin_kode_fkid": "NA-MB03", "where": {R.COL_TOERFALL: [R.NKM_TOERFALL["utenfor"]]},
      "datakilde": A.SOURCE_KORALLREV_FDIR},
     {"nin_kode_fkid": "NA-MJ01", "where": None, "datakilde": A.SOURCE_TARETRALING_NIVA},
@@ -45,7 +46,9 @@ def _input(tmp_path):
 def _masks(tmp_path):
     coral = gpd.GeoDataFrame(geometry=[box(7, 7, 31, 18), box(20, 10, 40, 30)], crs=CRS)
     kelp = gpd.GeoDataFrame(geometry=[box(33, 2, 52, 12)], crs=CRS)
-    return [(r, D.prepare_mask(m, tmp_path / f"mask_{i}.parquet")) for i, (r, m) in enumerate(zip(RULES, [coral, kelp]))]
+    pool = gpd.GeoDataFrame(geometry=[box(2, 26, 14, 38), box(45, 0, 58, 9)], crs=CRS)
+    masks = [pool, coral, kelp]
+    return [(r, D.prepare_mask(m, tmp_path / f"mask_{i}.parquet")) for i, (r, m) in enumerate(zip(RULES, masks))]
 
 
 def _reference(src, rule_masks):
@@ -95,6 +98,7 @@ def test_chunked_matches_whole_map(run, processes):
     for code, area in ref.area.groupby(ref["nin_kode_fkid"].to_numpy()).sum().items():
         assert got.loc[got["nin_kode_fkid"] == code].area.sum() == pytest.approx(area), code
     assert {"NA-MB03", "NA-MJ01"} <= set(got["nin_kode_fkid"])
+    assert got.loc[got["nin_kode_fkid"].isna()].area.sum() == pytest.approx(ref.loc[ref["nin_kode_fkid"].isna()].area.sum())
     assert got.area.sum() == pytest.approx(ref.area.sum())
 
 
@@ -141,6 +145,37 @@ def test_chunk_away_from_masks_is_untouched(tmp_path):
     out = D.apply_rules(gdf, masks)
     assert out["nin_kode_fkid"].tolist() == gdf["nin_kode_fkid"].tolist()
     assert out.area.sum() == pytest.approx(1)
+
+
+def test_unknown_salinity_sets_na_hovedtype_and_later_rules_override(tmp_path):
+    gdf = gpd.GeoDataFrame(A.axes_from_nin_int(pd.Series([7, 7])), geometry=[box(0, 0, 10, 10), box(40, 0, 50, 10)],
+                           crs=CRS)
+    gdf = A.classify(gdf)
+    gdf["datakilde"] = A.build_datakilde(A.SOURCE_SUBSTRAT_NIVA, gdf[R.COL_TOERFALL])
+    for col in A.USIKKERHET_AXIS_COLS:
+        gdf[col] = "lav"
+    gdf["nkm_usikkerhet_salinitet"] = "høy"
+    masks = [(r, *D._load_mask(str(p))) for r, p in _masks(tmp_path)]
+    pool = gpd.GeoDataFrame(geometry=[box(5, 0, 10, 10), box(40, 0, 50, 10)], crs=CRS)
+    masks[0] = (RULES[0], pool, shapely.STRtree(pool.geometry.values))
+    out = D.apply_rules(gdf, masks)
+    na = out["nin_kode_fkid"].isna()
+    assert out.loc[na].area.sum() == pytest.approx(50 - 3 * 3 + 100 - 10 * 8)
+    assert out.loc[na, ["NiN_name", "nkm_prosess"]].isna().all().all()
+    assert out.loc[na, R.COL_SALINITET].isna().all()
+    assert out.loc[out[R.COL_SALINITET].isna()].area.sum() == pytest.approx(50 + 100)
+    pool_rows = out[R.COL_SALINITET].isna()
+    assert out.loc[pool_rows, "nkm_usikkerhet_salinitet"].isna().all()
+    assert (out.loc[pool_rows, "nkm_usikkerhetsklasse"] == D.USIKKERHET_KODE["lav"]).all()
+    assert (out.loc[~pool_rows, "nkm_usikkerhetsklasse"] == D.USIKKERHET_KODE["høy"]).all()
+    assert out.loc[na, "datakilde"].str.contains(A.SOURCE_TARETRALING_NIVA).sum() == 0
+    assert out.loc[out["nin_kode_fkid"] == "NA-MJ01"].area.sum() == pytest.approx(10 * 8)
+    assert out.loc[out["nin_kode_fkid"] == "NA-MB03"].area.sum() == pytest.approx(3 * 3)
+
+
+def test_unknown_salinity_rule_is_na():
+    assert R.UNKNOWN_SALINITY_RULE["nin_kode_fkid"] is None
+    assert R.UNKNOWN_SALINITY_RULE["url"].endswith("possible_brakkvannspoll_25833.geo.parquet")
 
 
 def test_clip_to_rect_keeps_geometries_geos_cannot_clip(monkeypatch):

@@ -306,3 +306,17 @@ Korallrev overrides the oxygen-poor water types (an observed reef is more specif
 water-body classification), while the 5 m kelp-trawl lines override the coarse 500 m
 reef buffers.
 """
+
+UNKNOWN_SALINITY_RULE: dict = {
+    "nin_kode_fkid": None,
+    "label": "Mulig brakkvannspoll (ukjent salinitet)",
+    "url": "gs://niva-geodata/MarintNaturKart/aux/possible_brakkvannspoll_25833.geo.parquet",
+    "column": None,
+    "values": None,
+    "where": None,
+}
+"""Possible brackish pools: salinity is unknown, so salinity (``nkm_lm-sa``), its usikkerhet and the hovedtype are set to NA.
+
+Applied in 05 before :data:`DIRECT_RULES`, which do not depend on salinity and so
+still override it.
+"""

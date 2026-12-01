@@ -79,10 +79,15 @@ def _load_mask(path: str):
 
 
 def override(gdf: gpd.GeoDataFrame, mask: gpd.GeoDataFrame, rule: dict, workers: int = 1) -> gpd.GeoDataFrame:
-    """Assign the NiN type of *rule* to the parts of *gdf* inside *mask* (and the rule's ``where``)."""
+    """Assign the NiN type of *rule* to the parts of *gdf* inside *mask* (and the rule's ``where``).
+
+    A rule with ``nin_kode_fkid`` ``None`` sets the hovedtype, salinity and its usikkerhet to NA and leaves ``datakilde``.
+    """
     code = rule["nin_kode_fkid"]
 
     def update(pieces):
+        if code is None:
+            return pieces.assign(nin_kode_fkid=None, NiN_name=None, **{R.COL_SALINITET: None, "nkm_usikkerhet_salinitet": None})
         return pieces.assign(
             nin_kode_fkid=code,
             NiN_name=R.NIN_NAMES[code],
@@ -177,7 +182,7 @@ def write_chunk(out: gpd.GeoDataFrame, home_path, foreign_path, tile_size: float
         tx, ty = ix0[rows] + k % nx[rows], iy0[rows] + k // nx[rows]
         away = (tx != hx[rows]) | (ty != hy[rows])
         rows, tx, ty = rows[away], tx[away], ty[away]
-        code = out["nin_kode_fkid"].to_numpy(dtype=object)
+        code = out["nin_kode_fkid"].to_numpy(dtype=object, na_value=None)
         with pq.ParquetWriter(foreign_path, FOREIGN_SCHEMA, compression="snappy") as w:
             for (x, y), idx in _groups(tx, ty).items():
                 r = rows[idx]
