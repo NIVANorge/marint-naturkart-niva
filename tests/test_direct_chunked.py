@@ -147,6 +147,19 @@ def test_chunk_away_from_masks_is_untouched(tmp_path):
     assert out.area.sum() == pytest.approx(1)
 
 
+def test_collapsed_rings_and_slivers_are_dropped(tmp_path):
+    collapsed = shapely.Polygon([(510, 500), (515, 501), (515, 501), (510, 500)])
+    sliver = box(520, 500, 520.09, 500.1)
+    small = box(530, 500, 530.2, 500.2)
+    geoms = [box(500, 500, 501, 501), collapsed, sliver, small]
+    gdf = gpd.GeoDataFrame(A.axes_from_nin_int(pd.Series([1, 1, 1, 1])), geometry=geoms, crs=CRS)
+    gdf = A.classify(gdf)
+    gdf["datakilde"] = A.build_datakilde(A.SOURCE_SUBSTRAT_NIVA, gdf[R.COL_TOERFALL])
+    masks = [(r, *D._load_mask(str(p))) for r, p in _masks(tmp_path)]
+    out = D.apply_rules(gdf, masks)
+    assert out.area.round(6).tolist() == [1, 0.04]
+
+
 def test_unknown_salinity_sets_na_hovedtype_and_later_rules_override(tmp_path):
     gdf = gpd.GeoDataFrame(A.axes_from_nin_int(pd.Series([7, 7])), geometry=[box(0, 0, 10, 10), box(40, 0, 50, 10)],
                            crs=CRS)

@@ -65,6 +65,9 @@ CLIP_MARGIN: float = 1.0
 
 ROW_GROUP: int = 65_536
 
+MIN_AREA: float = 0.01
+"""Polygons below this area (m²), collapsed rings and slivers, are dropped by :func:`apply_rules`."""
+
 
 def prepare_mask(gdf: gpd.GeoDataFrame, path) -> Path:
     """Make a direct mask non-overlapping (smaller polygon wins) and write it to *path*."""
@@ -104,8 +107,9 @@ def apply_rules(gdf: gpd.GeoDataFrame, masks, workers: int = 1) -> gpd.GeoDataFr
     """Burn in ``(rule, mask, mask_tree)`` in order, finalize and recode usikkerhet.
 
     Only mask polygons whose bounding box meets *gdf* take part, so a chunk away from
-    every mask skips the geometry work. Returns single, non-empty polygons with the
-    :data:`ATTR_COLS` columns; the usikkerhet columns hold :data:`USIKKERHET_KODE`.
+    every mask skips the geometry work. Returns single polygons of at least
+    :data:`MIN_AREA` with the :data:`ATTR_COLS` columns; the usikkerhet columns hold
+    :data:`USIKKERHET_KODE`.
     """
     for rule, mask, tree in masks:
         near = np.unique(tree.query(gdf.geometry.values)[1])
@@ -113,7 +117,7 @@ def apply_rules(gdf: gpd.GeoDataFrame, masks, workers: int = 1) -> gpd.GeoDataFr
             gdf = override(gdf, mask.iloc[near], rule, workers=workers)
     out = A.finalize(gdf).explode(index_parts=False)
     g = out.geometry.values
-    out = out[(shapely.get_type_id(g) == 3) & ~shapely.is_empty(g)].reset_index(drop=True)
+    out = out[(shapely.get_type_id(g) == 3) & (shapely.area(g) >= MIN_AREA)].reset_index(drop=True)
     for col in ATTR_COLS:
         if col not in out:
             out[col] = pd.NA
