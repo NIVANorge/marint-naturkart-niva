@@ -44,7 +44,8 @@ CLASSDEFS = """
     classDef brakk fill:#fff3bf,stroke:#b08900,color:#5c4500;
     classDef direkte fill:#f3d9fa,stroke:#862e9c,color:#4a1259;
     classDef model fill:#dbe9ff,stroke:#1864ab,color:#0b3d91;
-    classDef override fill:#ffe8cc,stroke:#d9480f,color:#7a2e00;"""
+    classDef override fill:#ffe8cc,stroke:#d9480f,color:#7a2e00;
+    classDef ukjent fill:#e9ecef,stroke:#495057,color:#212529;"""
 
 
 def nin_class(code: str) -> str:
@@ -186,8 +187,17 @@ def direct_chain(d: Diagram, inputs: list[str]) -> str:
     """Draw DIRECT_RULES in order; returns the final 'behold type' node.
 
     Direct rules only set the NiN type; nkm_* columns are read (filter) but never changed.
+    UNKNOWN_SALINITY_RULE comes first and sets the type and salinity to NA; the direct
+    rules still override it.
     """
     incoming = [(src, None) for src in inputs]
+    q = d.node(f"Innenfor {R.UNKNOWN_SALINITY_RULE['label']}?")
+    for src, label in incoming:
+        d.edge(src, q, label)
+    na = d.node(f"NiN-type = NA<br/>{R.COL_SALINITET} = NA<br/>nkm_usikkerhet_salinitet = NA", "box")
+    d.classes["ukjent"].append(na)
+    d.edge(q, na, "ja")
+    incoming = [(na, None), (q, "nei")]
     for rule in R.DIRECT_RULES:
         cond = f"Innenfor {rule.get('label') or Path(rule['url']).name}"
         if rule["column"]:
@@ -224,7 +234,7 @@ def diagram_combined() -> str:
     niche_tree(d, nm_in, None)
     d.lines.append("    end")
 
-    d.lines.append('    subgraph DI["4. Direkte datasett (05): setter kun NiN-type, nkm_* uendret"]')
+    d.lines.append('    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05)"]')
     d.lines.append("    direction TB")
     i0 = len(d.lines)
     end = direct_chain(d, ["NM", *angio])
@@ -234,14 +244,17 @@ def diagram_combined() -> str:
     d.lines[i0:] = [l for l in body if l not in ext]
     d.lines.append("    end")
     d.lines.extend(ext)
-    grid = d.node("5. SSB 1 km rutenett → marint-naturkart", "io")
+    grid = d.node("5. EEA 1 km rutenett → nkm-nin-hovedtyper (06)", "io")
     d.edge(end, grid)
     return d.render()
 
 
 def direct_table() -> str:
+    u = R.UNKNOWN_SALINITY_RULE
     rows = ["| nin_kode_fkid | NiN_name | url | utvalg | filter nkm_* | metode_klassifisering |",
-            "|---|---|---|---|---|---|"]
+            "|---|---|---|---|---|---|",
+            f"| NA | NA ({u['label']}; også `{R.COL_SALINITET}` og `nkm_usikkerhet_salinitet` = NA) | "
+            f"`{u['url']}` | alle | alle | uendret |"]
     for r in R.DIRECT_RULES:
         sel = f"`{r['column']}` ∈ {', '.join(r['values'])}" if r["column"] else "alle"
         if r.get("buffer_m"):
@@ -267,15 +280,18 @@ def build_markdown(blocks: dict[str, str]) -> str:
         "",
         "1. Nisjemodell (03)",
         "2. Fjernmåling SeaBee (04)",
+        f"3. {R.UNKNOWN_SALINITY_RULE['label']}: NiN-type, `{R.COL_SALINITET}` og "
+        "`nkm_usikkerhet_salinitet` = NA (05)",
         *[f"{i}. Direkte: {r['nin_kode_fkid']} {R.NIN_NAMES[r['nin_kode_fkid']]} (05)"
-          for i, r in enumerate(R.DIRECT_RULES, start=3)],
-        f"{len(R.DIRECT_RULES) + 3}. Oppdeling i SSB 1 km rutenett → `marint-naturkart` (05)",
+          for i, r in enumerate(R.DIRECT_RULES, start=4)],
+        f"{len(R.DIRECT_RULES) + 4}. Oppdeling i EEA 1 km rutenett → `nkm-nin-hovedtyper` (06)",
         "",
         "Verdier på kantene er kodene i datasettets `nkm_*`-kolonner (forklaring i parentes).",
         "",
         "Direkte datasett setter kun `nin_kode_fkid`/`NiN_name` (+ `nkm_prosess`, "
         f"`metode_klassifisering`); `{R.COL_LYS}`, `{R.COL_SUBSTRAT}`, `{R.COL_SALINITET}` "
-        f"og `{R.COL_TOERFALL}` endres ikke. nkm_* brukes kun som filter der regelen angir det.",
+        f"og `{R.COL_TOERFALL}` endres ikke. nkm_* brukes kun som filter der regelen angir det. "
+        f"Direkte datasett trumfer NA i mulig brakkvannspoll, men `{R.COL_SALINITET}` forblir NA der.",
     ]
     for key, title, _ in DIAGRAMS:
         out += ["", f"## {title}", "", "```mermaid", blocks[key], "```"]
