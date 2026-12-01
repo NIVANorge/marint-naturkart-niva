@@ -12,6 +12,7 @@
 # producer, one folder per product (the start of the file names), then gpkg/ and geotiff/:
 #   nr/nkm-drone-seabee-habitat/{gpkg,geotiff}/   SeaBee drone habitat maps and rasters (MinIO)
 #   niva/nkm-nin-hovedtyper/gpkg/                 NiN hovedtyper from notebook 06 (GCS)
+#   niva/nkm-nin-hovedtyper/qml/                  QGIS styles for it (stylesheets/nin-hovedtyper/qml)
 #   niva/nkm-direkte-datasett/gpkg/               direct datasets from notebook 06 (GCS)
 #   niva/nkm-utbredelsesmodell/gpkg/              niche model from notebook 06 (GCS)
 #   niva/nkm-utbredelsesmodell/geotiff/           input rasters of notebooks 03a and 03b (GCS),
@@ -121,6 +122,7 @@ source_label() {
     case "$1" in
         "${GCS_REMOTE:-gcs}":*)    echo "gs://${1#*:}" ;;
         "${SEABEE_REMOTE:-seabee}":*) echo "seabee-minio:${1#*:}" ;;
+        "$REPO"/*)                 echo "${1#"$REPO"/}" ;;
         *)                         echo "$1" ;;
     esac
 }
@@ -187,6 +189,10 @@ if wanted gpkg; then
         niva/nkm-nin-hovedtyper/gpkg/nkm-nin-hovedtyper_norge_2026_25833.gpkg \
         "${REPO_META[@]}" "source_notebook=notebooks/06_final_datasets.ipynb" \
         "description=NiN hovedtyper, split by the EEA 1 km grid"
+
+    deliver_folder "$REPO/stylesheets/nin-hovedtyper/qml" niva/nkm-nin-hovedtyper/qml \
+        "${REPO_META[@]}" "source_script=scripts/nin_hovedtyper_styles.py" \
+        "description=QGIS styles for nkm-nin-hovedtyper_norge_2026_25833, one per attribute"
 
     deliver_file "$GCS/results/nkm-utbredelsesmodell_norge_2026_25833.gpkg" \
         niva/nkm-utbredelsesmodell/gpkg/nkm-utbredelsesmodell_norge_2026_25833.gpkg \
