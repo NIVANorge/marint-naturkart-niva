@@ -81,9 +81,10 @@ def run(tmp_path):
         rule_masks = _masks(tmp_path)
         chunks = D.apply_rules_chunked(src, rule_masks, tmp_path / f"parts_{processes}", chunk_rows=chunk_rows,
                                        tile_size=tile_size, processes=processes, crs=CRS, progress=False)
-        hil, region = D.label_regions(chunks, processes=processes, progress=False)
+        merge = D.eliminate_small(chunks, processes=processes, progress=False)
+        hil, region = D.label_regions(chunks, processes=processes, progress=False, merge=merge)
         out = tmp_path / f"out_{processes}.parquet"
-        n = D.write_ungridded(chunks, hil, region, out, crs=CRS, progress=False)
+        n = D.write_ungridded(chunks, hil, region, out, crs=CRS, progress=False, merge=merge)
         return src, rule_masks, chunks, out, n
     return go
 
@@ -184,6 +185,55 @@ def test_unknown_salinity_sets_na_hovedtype_and_later_rules_override(tmp_path):
     assert out.loc[na, "datakilde"].str.contains(A.SOURCE_TARETRALING_NIVA).sum() == 0
     assert out.loc[out["nin_kode_fkid"] == "NA-MJ01"].area.sum() == pytest.approx(10 * 8)
     assert out.loc[out["nin_kode_fkid"] == "NA-MB03"].area.sum() == pytest.approx(3 * 3)
+
+
+def _small_input(tmp_path):
+    """A1 | S1 | A2 (type 1, S1 a 0.5 m² sliver of type 8), B (type 8) with a chain T2 <- T1, and an isolated I."""
+    geoms = {
+        "A1": box(0, 0, 5, 10), "S1": box(5, 0, 5.05, 10), "A2": box(5.05, 0, 10, 10),
+        "B": box(10, 0, 20, 10), "T2": box(20, 0, 20.5, 1.6), "T1": box(20.5, 0, 21, 1),
+        "I": box(30, 0, 30.5, 1),
+    }
+    nin = [1, 8, 1, 8, 1, 1, 1]
+    gdf = gpd.GeoDataFrame(A.axes_from_nin_int(pd.Series(nin)), geometry=list(geoms.values()), crs=CRS)
+    gdf = A.classify(gdf)
+    gdf["datakilde"] = A.build_datakilde(A.SOURCE_SUBSTRAT_NIVA, gdf[R.COL_TOERFALL])
+    for col in A.USIKKERHET_AXIS_COLS:
+        gdf[col] = "lav"
+    gdf = A.finalize(gdf)
+    path = tmp_path / "small.parquet"
+    write_geoparquet((gdf.iloc[i:i + 2] for i in range(0, len(gdf), 2)), path,
+                     [c for c in A.NIN_FLATE_COLUMNS if c != "nk_fid"])
+    return path, gdf
+
+
+@pytest.mark.parametrize("processes", [1, 2])
+def test_small_polygons_are_merged_into_their_neighbour(tmp_path, processes):
+    src, gdf = _small_input(tmp_path)
+    chunks = D.apply_rules_chunked(src, [], tmp_path / "parts", chunk_rows=2, tile_size=10.0,
+                                   processes=processes, crs=CRS, progress=False)
+    merge = D.eliminate_small(chunks, 1.0, processes=processes, progress=False)
+    hil, region = D.label_regions(chunks, processes=processes, progress=False, merge=merge)
+    out = tmp_path / "out.parquet"
+    n = D.write_ungridded(chunks, hil, region, out, crs=CRS, progress=False, merge=merge)
+    got = gpd.read_parquet(out)
+    assert n == len(got) == 4
+    assert got.area.sum() == pytest.approx(gdf.area.sum())
+    assert (got.geom_type == "Polygon").all()
+    by_x = got.assign(x=got.geometry.bounds["minx"]).sort_values("x").reset_index(drop=True)
+    assert by_x.area.round(6).tolist() == [50.5, 49.5, 101.3, 0.5]
+    code_1, code_8 = gdf["nin_kode_fkid"].iloc[0], gdf["nin_kode_fkid"].iloc[1]
+    assert by_x["nin_kode_fkid"].tolist() == [code_1, code_1, code_8, code_1]
+    assert by_x["nk_fid"].iloc[0] == by_x["nk_fid"].iloc[1]  # S1 no longer separates A1 and A2
+    assert by_x["nk_fid"].nunique() == 3
+    bbox = pq.read_table(out, columns=["bbox"]).column("bbox").combine_chunks()
+    np.testing.assert_allclose(bbox.field("xmax").to_numpy(), got.bounds["maxx"])
+
+
+def test_shared_length_uses_only_the_pair_neighbour():
+    small = np.array([box(0, 0, 1, 0.5), box(0, 0, 1, 0.5)])
+    geoms = np.array([box(0, 0.5, 10, 10), box(1, 0, 2, 0.5)])
+    np.testing.assert_allclose(D._shared_length(small, np.array([0, 1]), geoms), [1.0, 0.5])
 
 
 def test_unknown_salinity_rule_is_na():
