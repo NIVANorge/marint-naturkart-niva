@@ -563,7 +563,8 @@ def _out_schema(crs, bounds) -> pa.Schema:
     ref = pq.read_schema(buf)
     geo = json.loads(ref.metadata[b"geo"])
     geo["columns"]["geometry"].update(bbox=list(bounds), geometry_types=["Polygon"])
-    return pa.schema([*fields, ref.field("geometry"), ref.field("bbox")],
+    # Without the GeoArrow field metadata: GDAL then ignores the GeoParquet CRS.
+    return pa.schema([*fields, ref.field("geometry").with_metadata(None), ref.field("bbox")],
                      metadata={b"geo": json.dumps(geo).encode(), b"pandas": ref.metadata[b"pandas"]})
 
 

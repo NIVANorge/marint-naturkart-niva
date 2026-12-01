@@ -228,6 +228,8 @@ def test_small_polygons_are_merged_into_their_neighbour(tmp_path, processes):
     assert by_x["nk_fid"].nunique() == 3
     bbox = pq.read_table(out, columns=["bbox"]).column("bbox").combine_chunks()
     np.testing.assert_allclose(bbox.field("xmax").to_numpy(), got.bounds["maxx"])
+    assert got.crs.to_epsg() == 25833
+    assert pq.read_schema(out).field("geometry").metadata is None  # GDAL reads the CRS only then
 
 
 def test_shared_length_uses_only_the_pair_neighbour():
