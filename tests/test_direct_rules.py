@@ -1,11 +1,12 @@
 import geopandas as gpd
 import numpy as np
 import pytest
+import shapely
 from shapely.geometry import LineString, Point, box
 
 import mnk.attributes as A
 import mnk.rules as R
-from mnk.sources import load_direct_mask
+from mnk.sources import load_direct_layer, load_direct_mask, load_grotter
 
 
 @pytest.mark.parametrize("rule", R.DIRECT_RULES, ids=[r["nin_kode_fkid"] for r in R.DIRECT_RULES])
@@ -74,3 +75,31 @@ def test_reads_non_parquet_sources(tmp_path):
     polys.to_file(path)
     out = load_direct_mask({"url": str(path), "column": None})
     assert out.area.sum() == pytest.approx(100)
+
+
+def test_direct_layer_keeps_attributes_and_polygonal_parts(tmp_path):
+    bowtie = shapely.Polygon([(0, 0), (10, 10), (10, 0), (0, 10)])
+    gdf = gpd.GeoDataFrame(
+        {"Type": ["01a", "04", "02a"], "navn": ["a", "b", "c"]},
+        geometry=[bowtie, box(20, 0, 30, 10), LineString([(0, 0), (5, 0)])], crs="EPSG:25833",
+    )
+    out = load_direct_layer({"url": _write(tmp_path, gdf), "column": "Type", "values": ["01a", "02a"]})
+    assert out["navn"].tolist() == ["a"]
+    assert (out.geom_type == "MultiPolygon").all()
+    assert out.area.sum() == pytest.approx(50)
+    assert len(load_direct_mask({"url": _write(tmp_path, gdf, "m.parquet"), "column": None})) == 3
+
+
+def test_grotter_csv(tmp_path):
+    path = tmp_path / "Grottedata.csv"
+    path.write_bytes(
+        "Kilde,Sted,Dyp,Y,X,Presisjon\n"
+        "a,Ørneset,28,67.22617,14.61585,Lav\n"
+        "b,Runde,,62.408175,5.585772,Lav\n"
+        "c,Sogn og Fjordane,,,,n/a\n".encode("cp1252")
+    )
+    out = load_grotter(path)
+    assert out["Sted"].tolist() == ["Ørneset", "Runde"]
+    assert out["Dyp"].isna().tolist() == [False, True]
+    assert out.crs.to_epsg() == 25833 and (out.geom_type == "Point").all()
+    assert out.geometry.x.iloc[0] == pytest.approx(483_000, abs=2_000)

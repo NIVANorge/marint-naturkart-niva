@@ -231,21 +231,46 @@ def write_salinity_filled(
             dst.write(out.astype(np.uint8), 1, window=win)
 
 
-def load_direct_mask(rule: dict, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
-    """Read the dataset of a :data:`mnk.rules.DIRECT_RULES` rule as clean single polygons.
+def load_direct_layer(rule: dict, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
+    """Read the dataset of a :data:`mnk.rules.DIRECT_RULES` rule with its attributes.
 
-    Applies the rule's ``column``/``values`` selection, reprojects to *crs*, buffers by
-    ``buffer_m`` when set (point and line datasets) and keeps polygons only.
+    Applies the rule's ``column``/``values`` selection, reprojects to *crs* and buffers
+    by ``buffer_m`` when set (point and line datasets). Each row keeps the polygonal
+    part of its valid geometry as a MultiPolygon; rows without one are dropped.
     """
     url = str(rule["url"])
     gdf = gpd.read_parquet(url) if url.endswith(".parquet") else gpd.read_file(url)
     if rule.get("column") is not None:
         gdf = gdf.loc[gdf[rule["column"]].isin(rule["values"])]
-    geom = gdf.geometry.to_crs(crs).to_numpy()
+    gdf = gdf.to_crs(crs)
+    geom = gdf.geometry.to_numpy()
     if rule.get("buffer_m"):
         geom = shapely.buffer(geom, rule["buffer_m"])
-    gdf = gpd.GeoDataFrame(geometry=shapely.make_valid(geom), crs=crs).explode(index_parts=False)
-    return gdf[gdf.geom_type == "Polygon"].reset_index(drop=True)
+    parts, row = shapely.get_parts(shapely.make_valid(geom), return_index=True)
+    parts, sub = shapely.get_parts(parts, return_index=True)
+    row = row[sub]
+    poly = shapely.get_type_id(parts) == 3
+    rows, part_row = np.unique(row[poly], return_inverse=True)
+    out = gdf.iloc[rows].reset_index(drop=True)
+    return out.set_geometry(gpd.GeoSeries(shapely.multipolygons(parts[poly], indices=part_row), crs=crs),
+                            crs=crs)
+
+
+def load_direct_mask(rule: dict, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
+    """The polygons of :func:`load_direct_layer` as clean single polygons, without attributes."""
+    layer = load_direct_layer(rule, crs)
+    gdf = gpd.GeoDataFrame(geometry=layer.geometry.values, crs=crs).explode(index_parts=False)
+    return gdf[~gdf.is_empty].reset_index(drop=True)
+
+
+def load_grotter(path, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
+    """NIVA's marine caves (``Grottedata.csv``) as points in *crs*.
+
+    The CSV is cp1252 with ``X``/``Y`` as WGS84 longitude/latitude; rows without
+    coordinates are dropped.
+    """
+    df = pd.read_csv(path, encoding="cp1252").dropna(subset=["X", "Y"]).reset_index(drop=True)
+    return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df["X"], df["Y"]), crs=4326).to_crs(crs)
 
 
 def marine_vanntyper():
