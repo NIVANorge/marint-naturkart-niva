@@ -93,13 +93,14 @@ def test_direct_layer_keeps_attributes_and_polygonal_parts(tmp_path):
 def test_grotter_csv(tmp_path):
     path = tmp_path / "Grottedata.csv"
     path.write_bytes(
-        "Kilde,Sted,Dyp,Y,X,Presisjon\n"
-        "a,Ørneset,28,67.22617,14.61585,Lav\n"
-        "b,Runde,,62.408175,5.585772,Lav\n"
-        "c,Sogn og Fjordane,,,,n/a\n".encode("cp1252")
+        "Kilde,NIVA kontakt,Sted,Dyp,Y,X,Presisjon\n"
+        "a,Ola Nordmann,Ørneset,28,67.22617,14.61585,Lav\n"
+        "b,Kari Nordmann,Runde,,62.408175,5.585772,Lav\n"
+        "c,Ola Nordmann,Sogn og Fjordane,,,,n/a\n".encode("cp1252")
     )
     out = load_grotter(path)
     assert out["Sted"].tolist() == ["Ørneset", "Runde"]
+    assert "NIVA kontakt" not in out.columns
     assert out["Dyp"].isna().tolist() == [False, True]
     assert out.crs.to_epsg() == 25833 and (out.geom_type == "Point").all()
     assert out.geometry.x.iloc[0] == pytest.approx(483_000, abs=2_000)

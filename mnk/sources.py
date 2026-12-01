@@ -263,13 +263,18 @@ def load_direct_mask(rule: dict, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
     return gdf[~gdf.is_empty].reset_index(drop=True)
 
 
+GROTTE_PERSONAL_COLUMNS: list[str] = ["NIVA kontakt"]
+"""Columns of ``Grottedata.csv`` with personal data, left out of every output."""
+
+
 def load_grotter(path, crs: str = "EPSG:25833") -> gpd.GeoDataFrame:
     """NIVA's marine caves (``Grottedata.csv``) as points in *crs*.
 
     The CSV is cp1252 with ``X``/``Y`` as WGS84 longitude/latitude; rows without
-    coordinates are dropped.
+    coordinates and the :data:`GROTTE_PERSONAL_COLUMNS` are dropped.
     """
     df = pd.read_csv(path, encoding="cp1252").dropna(subset=["X", "Y"]).reset_index(drop=True)
+    df = df.drop(columns=GROTTE_PERSONAL_COLUMNS, errors="ignore")
     return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df["X"], df["Y"]), crs=4326).to_crs(crs)
 
 
