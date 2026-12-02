@@ -66,6 +66,14 @@ def mix(a: tuple[int, ...], b: tuple[int, ...], t: float) -> tuple[int, ...]:
     return tuple(round(x * (1 - t) + y * t) for x, y in zip(a, b))
 
 
+def med_alger(rgb: tuple[int, ...]) -> tuple[int, ...]:
+    return mix(rgb, ALGAE_BROWN, 0.5)
+
+
+def ikke_kartlagt(rgb: tuple[int, ...]) -> tuple[int, ...]:
+    return mix(rgb, (255, 255, 255), IKKE_KARTLAGT_TINT)
+
+
 def hovedtyper_sa_fa() -> list[tuple[str, str, tuple[int, ...]]]:
     """The hovedtyper, with SA_FA_TYPES split into med alger (ABC), uten alger (0B) and
     alger ikke kartlagt (NA, type from the utbredelsesmodell); values as SA_FA_EXPRESSION."""
@@ -75,11 +83,19 @@ def hovedtyper_sa_fa() -> list[tuple[str, str, tuple[int, ...]]]:
             out.append((value, label, rgb))
             continue
         out += [
-            (f"{value} ABC", f"{label}, med alger (ABC)", mix(rgb, ALGAE_BROWN, 0.5)),
+            (f"{value} ABC", f"{label}, med alger (ABC)", med_alger(rgb)),
             (f"{value} 0B", f"{label}, uten alger (0B)", rgb),
-            (f"{value} NA", f"{label}, alger ikke kartlagt (NA)", mix(rgb, (255, 255, 255), IKKE_KARTLAGT_TINT)),
+            (f"{value} NA", f"{label}, alger ikke kartlagt (NA)", ikke_kartlagt(rgb)),
         ]
     return out
+
+
+# The attribute styles reuse the hovedtype colors: fast bunn grey (NA-MA02), sediment by zone
+# (NA-MA04 fjære, NA-MA05 eufotisk, NA-MA06 afotisk), salt NA-MA05, brakk NA-MC01, and the
+# NA-MA02 alger variants from nin_kode_fkid_sa-fa.
+HT = {value: rgb for value, _, rgb in hovedtyper()}
+FAST, SEDIMENT = HT["NA-MA02"], HT["NA-MA05"]
+SALT, BRAKK = HT["NA-MA05"], HT["NA-MC01"]
 
 
 def sa_fa_field_values() -> dict[str, list[list[str]]]:
@@ -112,53 +128,53 @@ STYLES: dict[str, dict] = {
     "nkm_prosess": {
         "about": "Hovedtypegruppe (NKM_PROSESS in mnk/attributes.py).",
         "categories": [
-            ("A", "A (NA-MA01–06)", (102, 140, 190)),
-            ("B", "B (NA-MB02, NA-MB03)", (167, 253, 103)),
-            ("C", "C (NA-MC01–04, NA-MC08)", (140, 107, 177)),
-            ("F", "F (NA-MF01)", (76, 160, 60)),
-            ("J", "J (NA-MJ01)", (232, 163, 61)),
+            ("A", "A (NA-MA01–06)", SALT),
+            ("B", "B (NA-MB02, NA-MB03)", HT["NA-MB02"]),
+            ("C", "C (NA-MC01–04, NA-MC08)", BRAKK),
+            ("F", "F (NA-MF01)", HT["NA-MF01"]),
+            ("J", "J (NA-MJ01)", HT["NA-MJ01"]),
             ("", NA_HOVEDTYPE, NA_GREY),
         ],
     },
     "nkm_lys": {
         "about": "Light axis, k_nkm_lys codes.",
         "categories": [
-            ("0abcde", "Eufotisk (0abcde)", (255, 230, 120)),
-            ("y", "Afotisk (y)", (37, 52, 148)),
+            ("0abcde", "Eufotisk (0abcde)", HT["NA-MA05"]),
+            ("y", "Afotisk (y)", HT["NA-MA06"]),
             ("", "uklassifisert (NA)", NA_GREY),
         ],
     },
     "nkm_lm-sa": {
         "about": "Salinity axis, k_nkm_lm-sa codes; NA in possible brackish pools.",
         "categories": [
-            ("fgh", "Salt (fgh)", (31, 78, 140)),
-            ("abcde", "Brakk (abcde)", (120, 198, 163)),
+            ("fgh", "Salt (fgh)", SALT),
+            ("abcde", "Brakk (abcde)", BRAKK),
             ("", "ukjent salinitet (NA)", NA_GREY),
         ],
     },
     "nkm_lm-dk": {
         "about": "Substrate axis, k_nkm_lm-dk codes.",
         "categories": [
-            ("EFGY", "Fastbunn (EFGY)", (50, 112, 174)),
-            ("0ABCD", "Løsbunn (0ABCD)", (255, 179, 0)),
+            ("EFGY", "Fastbunn (EFGY)", FAST),
+            ("0ABCD", "Løsbunn (0ABCD)", SEDIMENT),
             ("", "uklassifisert (NA)", NA_GREY),
         ],
     },
     "nkm_lm-tv": {
         "about": "Tørrfall axis, k_nkm_lm-tv codes.",
         "categories": [
-            ("LM-TV_abcdefgh", "Innenfor tørrfall (LM-TV_abcdefgh)", (230, 200, 140)),
-            ("LM-TV_0", "Utenfor tørrfall (LM-TV_0)", (70, 130, 180)),
+            ("LM-TV_abcdefgh", "Innenfor tørrfall (LM-TV_abcdefgh)", HT["NA-MA04"]),
+            ("LM-TV_0", "Utenfor tørrfall (LM-TV_0)", HT["NA-MA05"]),
             ("", "uklassifisert (NA)", NA_GREY),
         ],
     },
     "nkm_sa-fa": {
         "about": "Fastsittende alger, set from the SeaBee class (ALGAE ⇒ ABC, ROCK ⇒ 0B); "
-                 "colors as ALGAE and ROCK in nkm_seabee_klasse.",
+                 "colors as NA-MA02 in nin_kode_fkid_sa-fa.",
         "categories": [
-            ("ABC", "Alger (ABC)", (153, 102, 51)),
-            ("0B", "Stein uten alger (0B)", (178, 178, 178)),
-            ("", "ikke satt (NA)", (230, 230, 230)),
+            ("ABC", "Alger (ABC)", med_alger(FAST)),
+            ("0B", "Stein uten alger (0B)", FAST),
+            ("", "ikke satt (NA)", ikke_kartlagt(FAST)),
         ],
     },
     "nkm_seabee_klasse": {

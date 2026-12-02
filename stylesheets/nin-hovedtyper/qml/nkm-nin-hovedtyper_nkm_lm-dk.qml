@@ -15,7 +15,7 @@
       <symbol name="0" type="fill" alpha="1" frame_rate="10" is_animated="0" clip_to_extent="1" force_rhr="0">
         <layer class="SimpleFill" enabled="1" locked="0" pass="0">
           <Option type="Map">
-            <Option name="color" type="QString" value="50,112,174,255"/>
+            <Option name="color" type="QString" value="140,140,140,255"/>
             <Option name="outline_color" type="QString" value="35,35,35,0"/>
             <Option name="outline_style" type="QString" value="no"/>
             <Option name="outline_width" type="QString" value="0.26"/>
@@ -27,7 +27,7 @@
       <symbol name="1" type="fill" alpha="1" frame_rate="10" is_animated="0" clip_to_extent="1" force_rhr="0">
         <layer class="SimpleFill" enabled="1" locked="0" pass="0">
           <Option type="Map">
-            <Option name="color" type="QString" value="255,179,0,255"/>
+            <Option name="color" type="QString" value="172,245,213,255"/>
             <Option name="outline_color" type="QString" value="35,35,35,0"/>
             <Option name="outline_style" type="QString" value="no"/>
             <Option name="outline_width" type="QString" value="0.26"/>
