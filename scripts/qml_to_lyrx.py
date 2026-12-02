@@ -160,9 +160,14 @@ def parse_symbols(renderer: ET.Element) -> dict[str, dict]:
     return out
 
 
-def lyrx_vector(name: str, root: ET.Element) -> dict:
+def lyrx_vector(name: str, root: ET.Element, fields: list[str] | None = None,
+                field_values: dict[str, list[list[str]]] | None = None) -> dict:
+    """*fields* and *field_values* (category value -> list of per-field values) replace
+    the QML ``attr`` when it is an expression, e.g. a unique value renderer on two fields."""
     renderer = root.find(".//renderer-v2")
     field = renderer.attrib.get("attr", "Value")
+    fields = fields or [field]
+    field_values = field_values or {}
     symbols = parse_symbols(renderer)
 
     classes = []
@@ -175,7 +180,7 @@ def lyrx_vector(name: str, root: ET.Element) -> dict:
             continue
         classes.append({
             "type": "CIMUniqueValueClass",
-            "values": [{"type": "CIMUniqueValue", "fieldValues": [value]}],
+            "values": [{"type": "CIMUniqueValue", "fieldValues": fv} for fv in field_values.get(value, [[value]])],
             "label": label,
             "symbol": sym,
             "visible": cat.attrib.get("render", "true") == "true",
@@ -192,8 +197,8 @@ def lyrx_vector(name: str, root: ET.Element) -> dict:
             "defaultSymbol": default_symbol,
             "defaultLabel": default_label,
             "useDefaultSymbol": True,
-            "fields": [field],
-            "groups": [{"type": "CIMUniqueValueGroup", "classes": classes, "heading": field}],
+            "fields": fields,
+            "groups": [{"type": "CIMUniqueValueGroup", "classes": classes, "heading": ", ".join(fields)}],
         },
     })
 
