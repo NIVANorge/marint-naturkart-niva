@@ -164,7 +164,8 @@ read from the nisjemodell. Per Tabell/k_nkm_seabee:
   fjernmåling trumfer modell.
 * ANGIO/ALGAE/ROCK/SEDIMENT are also authoritative for lys: the bottom is
   observed from satellite, so lys=``eufotisk``.
-* DEEP -> no override; nisjemodellen trumfer. ANTHRO/TERR_VEG/BEACHCAST -> not a
+* DEEP/ANTHRO -> no override; nisjemodellen trumfer. ANTHRO is a burnt-in
+  flytebrygge, the bottom under it is not observed. TERR_VEG/BEACHCAST -> not a
   marine habitat (returns ``None``).
 """
 SEABEE_LYS_OVERRIDE: dict[str, str] = {
@@ -179,9 +180,10 @@ SEABEE_SA_FA_OVERRIDE: dict[str, str] = {
     "ROCK": "stein",
 }
 """SeaBee classes that set the fastsittende-alger axis (nkm_sa-fa); set in 04 only."""
-SEABEE_KEEP_MODEL: frozenset[str] = frozenset({"DEEP"})
-"""SeaBee classes that keep the model substrate (no override)."""
-SEABEE_NONMARINE: frozenset[str] = frozenset({"ANTHRO", "TERR_VEG", "BEACHCAST"})
+SEABEE_KEEP_MODEL: frozenset[str] = frozenset({"DEEP", "ANTHRO"})
+"""SeaBee classes that set no axis; the type is the nisjemodell's. Pieces under them keep
+every niche value and only get ``nkm_seabee_klasse`` (:func:`mnk.attributes.reclassify_seabee`)."""
+SEABEE_NONMARINE: frozenset[str] = frozenset({"TERR_VEG", "BEACHCAST"})
 """SeaBee classes that are not a marine habitat (classify_seabee returns ``None``)."""
 
 SEABEE_ANGIO: dict[str, str] = {"salt": "NA-MB02", "brakk": "NA-MF01"}
@@ -193,7 +195,7 @@ SEABEE_RULES: dict[str, str] = {
     "ROCK": "substrat=fast, lys=eufotisk, sa-fa=stein, fjernmåling trumfer modell",
     "SEDIMENT": "substrat=løst, lys=eufotisk, fjernmåling trumfer modell",
     "DEEP": "ingen overstyring, nisjemodellen trumfer",
-    "ANTHRO": "ikke marint habitat",
+    "ANTHRO": "ingen overstyring, nisjemodellen trumfer (flytebrygge, bunnen er ikke observert)",
     "TERR_VEG": "ikke marint habitat",
     "BEACHCAST": "ikke marint habitat",
 }

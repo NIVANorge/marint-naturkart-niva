@@ -13,6 +13,7 @@ import itertools
 import shutil
 import subprocess
 import tempfile
+import textwrap
 from collections import defaultdict
 from pathlib import Path
 
@@ -56,6 +57,25 @@ def nin_class(code: str) -> str:
     return "salt" if code.startswith("NA-MA") else "brakk"
 
 
+def wrap(label: str, width: int = 26) -> str:
+    """Wrap each ``<br/>`` line of *label* at spaces, and long file names at ``_``."""
+    out = []
+    for line in label.split("<br/>"):
+        words = []
+        for w in line.split(" "):
+            parts = w.split("_")
+            chunk = parts[0]
+            for part in parts[1:]:
+                if len(chunk) + 1 + len(part) > width:
+                    words.append(chunk + "_")
+                    chunk = part
+                else:
+                    chunk += "_" + part
+            words.append(chunk)
+        out += textwrap.wrap(" ".join(words), width, break_long_words=False) or [""]
+    return "<br/>".join(out).replace("_ ", "_")
+
+
 class Diagram:
     def __init__(self, prefix: str = ""):
         self.prefix = prefix
@@ -66,7 +86,7 @@ class Diagram:
 
     def node(self, label: str, shape: str = "decision") -> str:
         nid = f"{self.prefix}n{next(self.ids)}"
-        wrap = {"decision": '{{"{}"}}', "box": '["{}"]', "drop": '[["{}"]]',
+        wrap = {"decision": '{{"{}"}}', "hexagon": '{{{{"{}"}}}}', "box": '["{}"]', "drop": '[["{}"]]',
                 "start": '(["{}"])', "io": '[/"{}"/]'}[shape]
         self.lines.append(f"    {nid}{wrap.format(label)}")
         return nid
@@ -191,7 +211,8 @@ def direct_chain(d: Diagram, inputs: list[str]) -> str:
     rules still override it.
     """
     incoming = [(src, None) for src in inputs]
-    q = d.node(f"Innenfor {R.UNKNOWN_SALINITY_RULE['label']}?")
+    # Hexagons and wrapped labels keep the row of step 4 about as wide as step 3.
+    q = d.node(wrap(f"Innenfor {R.UNKNOWN_SALINITY_RULE['label']}?"), "hexagon")
     for src, label in incoming:
         d.edge(src, q, label)
     na = d.node(f"NiN-type = NA<br/>{R.COL_SALINITET} = NA<br/>nkm_usikkerhet_salinitet = NA", "box")
@@ -204,12 +225,13 @@ def direct_chain(d: Diagram, inputs: list[str]) -> str:
             cond += f"<br/>{rule['column']} ∈ {', '.join(rule['values'])}"
         for col, vals in (rule["where"] or {}).items():
             cond += f"<br/>og {col} = {' / '.join(vals)}"
-        q = d.node(cond + "?")
+        q = d.node(wrap(cond + "?"), "hexagon")
         for src, label in incoming:
             d.edge(src, q, label)
         code = rule["nin_kode_fkid"]
-        leaf = d.leaf(code, f"<br/>prosess {mnk.attributes.NKM_PROSESS[code]} · "
-                            f"{rule['metode_klassifisering']}<br/>nkm_* uendret")
+        leaf = d.node(wrap(f"{code}<br/>{R.NIN_NAMES[code]}<br/>prosess {mnk.attributes.NKM_PROSESS[code]} · "
+                           f"{rule['metode_klassifisering']}<br/>nkm_* uendret"), "box")
+        d.classes[nin_class(code)].append(leaf)
         d.edge(q, leaf, "ja")
         incoming = [(leaf, None), (q, "nei")]
     keep = d.node("behold type", "box")
@@ -234,18 +256,21 @@ def diagram_combined() -> str:
     niche_tree(d, nm_in, None)
     d.lines.append("    end")
 
+    # Step 4 runs left to right under step 3. Mermaid only keeps a subgraph's direction when
+    # none of its nodes is linked from outside, so the links go to and from the subgraph.
+    # Links from nodes inside other subgraphs (the ANGIO leaves) would also cancel it, so
+    # they meet in a node between steps 3 and 4.
+    nin = d.node("NiN-hovedtype", "io")
+    d.classes["model"].append(nin)
+    for src in ["NM", *angio]:
+        d.edge(src, nin)
     d.lines.append('    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05)"]')
-    d.lines.append("    direction TB")
-    i0 = len(d.lines)
-    end = direct_chain(d, ["NM", *angio])
-    # Edges from other subgraphs must be declared outside, else Mermaid nests them.
-    body = d.lines[i0:]
-    ext = [l for l in body if l.lstrip().startswith(("NM ", *[a + " " for a in angio]))]
-    d.lines[i0:] = [l for l in body if l not in ext]
+    d.lines.append("    direction LR")
+    direct_chain(d, [])
     d.lines.append("    end")
-    d.lines.extend(ext)
+    d.edge(nin, "DI")
     grid = d.node("5. EEA 1 km rutenett → nkm-nin-hovedtyper (06)", "io")
-    d.edge(end, grid)
+    d.edge("DI", grid)
     return d.render()
 
 

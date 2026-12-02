@@ -386,10 +386,16 @@ def _string_col(df: pd.DataFrame, col: str) -> pd.Series:
 def reclassify_seabee(pieces: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """:func:`apply_seabee` then :func:`classify`; drops pieces of non-marine SeaBee classes.
 
-    The update applied to every piece under SeaBee habitat in 04.
+    Pieces of a :data:`mnk.rules.SEABEE_KEEP_MODEL` class keep all their values and only
+    get ``nkm_seabee_klasse``. The update applied to every piece under SeaBee in 04.
     """
-    pieces = classify(apply_seabee(pieces))
-    return pieces[pieces["nin_kode_fkid"].notna()]
+    keep = pieces["klasse"].isin(R.SEABEE_KEEP_MODEL).to_numpy()
+    out = classify(apply_seabee(pieces[~keep]))
+    out = out[out["nin_kode_fkid"].notna()]
+    if not keep.any():
+        return out
+    kept = pieces[keep].assign(nkm_seabee_klasse=pieces.loc[keep, "klasse"].astype("string"))
+    return pd.concat([out, kept])
 
 
 def set_toerfall_innenfor(pieces: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

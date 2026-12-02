@@ -57,12 +57,8 @@ def _03b():
 
 
 def _04(niche):
-    def update(p):
-        p = A.classify(A.apply_seabee(p))
-        return p[p["nin_kode_fkid"].notna()]
-
-    seabee = _gdf([box(8, 0, 12, 10)], klasse=["ROCK"], _usikkerhet=["lav"])
-    return A.finalize(overlay_update(niche, seabee, update))
+    seabee = _gdf([box(8, 0, 12, 10), box(13, 6, 15, 9)], klasse=["ROCK", "ANTHRO"], _usikkerhet=["lav", "høy"])
+    return A.finalize(overlay_update(niche, seabee, A.reclassify_seabee))
 
 
 def _05(final):
@@ -121,6 +117,15 @@ def test_04_seabee_sets_its_axes_and_keeps_niche_salinity():
     assert untouched["nin_kode_fkid"] == "NA-MA06"
     assert pd.isna(untouched["nkm_seabee_klasse"])
     assert "klasse" not in out and "_usikkerhet" not in out
+
+
+def test_04_anthro_only_sets_nkm_seabee_klasse():
+    out = _04(_03b())
+    dock, niche = _at(out, 14, 7), _at(out, 14, 5)
+    assert dock["nkm_seabee_klasse"] == "ANTHRO"
+    assert pd.isna(niche["nkm_seabee_klasse"])
+    same = dock.drop(["nkm_seabee_klasse", "geometry"])
+    pd.testing.assert_series_equal(same, niche.drop(["nkm_seabee_klasse", "geometry"]), check_names=False)
 
 
 def test_05_direct_rule_overrides_type_and_appends_source():
