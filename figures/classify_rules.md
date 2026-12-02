@@ -89,37 +89,39 @@ flowchart TD
     n28["NA-MC04<br/>Brakkvanns-sedimentbunn<br/>nkm_lys = 0abcde (eufotisk) / y (afotisk)<br/>nkm_lm-sa = abcde (brakk)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = LM-TV_abcdefgh (innenfor) / LM-TV_0 (utenfor)"]
     n23 -->|"0ABCD (løst)"| n28
     end
-    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05)"]
-    direction TB
-    n29{"Innenfor Mulig brakkvannspoll (ukjent salinitet)?"}
-    n30["NiN-type = NA<br/>nkm_lm-sa = NA<br/>nkm_usikkerhet_salinitet = NA"]
-    n29 -->|"ja"| n30
-    n31{"Innenfor Marine vanntyper oksygenfattig<br/>Type ∈ 01a, 02a, 03a<br/>og nkm_lys = y / 0abcde<br/>og nkm_lm-tv = LM-TV_0?"}
-    n30 --> n31
-    n29 -->|"nei"| n31
-    n32["NA-MC08<br/>Marint bunnsystem preget av oksygenmangel<br/>prosess C · NKM_direkte_oksygenmangel<br/>nkm_* uendret"]
-    n31 -->|"ja"| n32
-    n33{"Innenfor Korallrev (500 m buffer)<br/>og nkm_lm-tv = LM-TV_0?"}
-    n32 --> n33
-    n31 -->|"nei"| n33
-    n34["NA-MB03<br/>Korallrev<br/>prosess B · NKM_direkte_korallrev<br/>nkm_* uendret"]
-    n33 -->|"ja"| n34
-    n35{"Innenfor taretraling_polygons_2020-2025_2026-11-15_seamask.gpkg?"}
-    n34 --> n35
-    n33 -->|"nei"| n35
-    n36["NA-MJ01<br/>Taretrålingsbunn<br/>prosess J · NKM_direkte_taretralingsbunn<br/>nkm_* uendret"]
-    n35 -->|"ja"| n36
-    n37["behold type"]
-    n35 -->|"nei"| n37
-    n38(["ferdig klassifisert"])
-    n36 --> n38
-    n37 --> n38
-    end
+    n29[/"NiN-hovedtype"/]
     NM --> n29
     n4 --> n29
     n5 --> n29
-    n39[/"5. EEA 1 km rutenett → nkm-nin-hovedtyper (06)"/]
+    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05)"]
+    direction LR
+    n30{{"Innenfor Mulig<br/>brakkvannspoll (ukjent<br/>salinitet)?"}}
+    n31["NiN-type = NA<br/>nkm_lm-sa = NA<br/>nkm_usikkerhet_salinitet = NA"]
+    n30 -->|"ja"| n31
+    n32{{"Innenfor Marine vanntyper<br/>oksygenfattig<br/>Type ∈ 01a, 02a, 03a<br/>og nkm_lys = y / 0abcde<br/>og nkm_lm-tv = LM-TV_0?"}}
+    n31 --> n32
+    n30 -->|"nei"| n32
+    n33["NA-MC08<br/>Marint bunnsystem preget<br/>av oksygenmangel<br/>prosess C ·<br/>NKM_direkte_oksygenmangel<br/>nkm_* uendret"]
+    n32 -->|"ja"| n33
+    n34{{"Innenfor Korallrev (500 m<br/>buffer)<br/>og nkm_lm-tv = LM-TV_0?"}}
+    n33 --> n34
+    n32 -->|"nei"| n34
+    n35["NA-MB03<br/>Korallrev<br/>prosess B ·<br/>NKM_direkte_korallrev<br/>nkm_* uendret"]
+    n34 -->|"ja"| n35
+    n36{{"Innenfor<br/>taretraling_polygons_<br/>2020-2025_2026-11-15_<br/>seamask.gpkg?"}}
+    n35 --> n36
+    n34 -->|"nei"| n36
+    n37["NA-MJ01<br/>Taretrålingsbunn<br/>prosess J · NKM_direkte_<br/>taretralingsbunn<br/>nkm_* uendret"]
+    n36 -->|"ja"| n37
+    n38["behold type"]
+    n36 -->|"nei"| n38
+    n39(["ferdig klassifisert"])
+    n37 --> n39
     n38 --> n39
+    end
+    n29 --> DI
+    n40[/"5. EEA 1 km rutenett → nkm-nin-hovedtyper (06)"/]
+    DI --> n40
 
     classDef drop fill:#f8d7da,stroke:#c00,color:#600;
     classDef veg fill:#d4f4c0,stroke:#2b8a3e,color:#1b4332;
@@ -129,14 +131,14 @@ flowchart TD
     classDef model fill:#dbe9ff,stroke:#1864ab,color:#0b3d91;
     classDef override fill:#ffe8cc,stroke:#d9480f,color:#7a2e00;
     classDef ukjent fill:#e9ecef,stroke:#495057,color:#212529;
-    class n0,n9,n10 model;
+    class n0,n9,n10,n29 model;
     class n2 drop;
     class n4,n5 veg;
     class n6,n7,n8 override;
     class n15,n16,n17,n20,n21,n22 salt;
     class n26,n27,n28 brakk;
-    class n30 ukjent;
-    class n32,n34,n36 direkte;
+    class n31 ukjent;
+    class n33,n35,n37 direkte;
 ```
 
 | nin_kode_fkid | NiN_name | url | utvalg | filter nkm_* | metode_klassifisering |
