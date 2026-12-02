@@ -28,7 +28,7 @@ flowchart TD
     n1{"SeaBee-klasse?"}
     n0 --> n1
     n2[["❌ ikke marint – droppes"]]
-    n1 -->|"ANTHRO / BEACHCAST / TERR_VEG"| n2
+    n1 -->|"BEACHCAST / TERR_VEG"| n2
     n3{"nkm_lm-sa?"}
     n1 -->|"ANGIO"| n3
     n4["NA-MB02<br/>Saltvanns-undervannseng<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = fra nisjemodell"]
@@ -42,7 +42,7 @@ flowchart TD
     n8["nkm_lm-dk := 0ABCD (løst)<br/>nkm_lys := 0abcde (eufotisk)"]
     n1 -->|"SEDIMENT"| n8
     n9["behold nisjemodellens<br/>nkm_lys og nkm_lm-dk"]
-    n1 -->|"DEEP / ingen fjernmåling"| n9
+    n1 -->|"ANTHRO / DEEP / ingen fjernmåling"| n9
     end
     n10[/"nkm_lys · nkm_lm-dk · nkm_lm-sa · nkm_lm-tv"/]
     n6 --> n10

@@ -86,6 +86,20 @@ def test_reclassify_seabee_classifies_and_drops_non_marine():
     assert out["nin_kode_fkid"].tolist() == ["NA-MA02"]
 
 
+def test_reclassify_seabee_keeps_niche_values_under_anthro():
+    g = gpd.GeoDataFrame(A.axes_from_nin_int(pd.Series([7, 8])), geometry=[box(0, 0, 1, 1), box(1, 0, 2, 1)], crs=CRS)
+    g["nin_kode_fkid"] = ["NA-MA05", "NA-MA06"]
+    g["datakilde"] = A.build_datakilde(A.SOURCE_SUBSTRAT_NIVA, g[R.COL_TOERFALL])
+    g["metode_usikkerhet"] = A.METODE_USIKKERHET_UTBREDELSESMODELL
+    g["klasse"] = ["ANTHRO", "ROCK"]
+    g["_usikkerhet"] = ["lav", "lav"]
+    out = A.reclassify_seabee(g).set_index("klasse")
+    before = g.set_index("klasse").loc["ANTHRO"]
+    pd.testing.assert_series_equal(out.loc["ANTHRO", before.index], before)
+    assert out.loc["ANTHRO", "nkm_seabee_klasse"] == "ANTHRO"
+    assert out.loc["ROCK", "nin_kode_fkid"] == "NA-MA02" and out.loc["ROCK", "nkm_seabee_klasse"] == "ROCK"
+
+
 @pytest.mark.parametrize("processes", [1, 2])
 def test_subtract_layer_tiled_equals_subtract_layer(processes):
     from mnk.vectorize import subtract_layer, subtract_layer_tiled

@@ -163,6 +163,7 @@ STYLES: dict[str, dict] = {
     },
     "nkm_seabee_klasse": {
         "about": "SeaBee remote sensing class; NA where the type comes from the utbredelsesmodell. "
+                 "ANTHRO (burnt-in flytebrygge) is recorded only; the type there is the utbredelsesmodell's. "
                  "Colors from the SeaBee regelC habitat product style "
                  "(marint_naturkart_habitat_substrat_vegetasjon_regelc_polygoner_uten_rutenett_norge_2024-2025_25833.qml).",
         "categories": [
@@ -170,6 +171,7 @@ STYLES: dict[str, dict] = {
             ("ROCK", "ROCK (fast bunn)", (178, 178, 178)),
             ("SEDIMENT", "SEDIMENT (sediment)", (172, 245, 213)),
             ("ANGIO", "ANGIO (ålegras)", (167, 253, 103)),
+            ("ANTHRO", "ANTHRO (flytebrygge, type fra utbredelsesmodellen)", (3, 122, 201)),
             ("", "ikke SeaBee (NA)", (230, 230, 230)),
         ],
     },
