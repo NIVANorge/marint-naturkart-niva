@@ -25,15 +25,15 @@ flowchart TD
     end
     subgraph FJ["2. Fjernmåling Field (04): erstatter nkm_lys og nkm_lm-dk, setter nkm_sa-fa"]
     direction TB
-    n1{"SeaBee-klasse?"}
+    n1{{"SeaBee-klasse?"}}
     n0 --> n1
     n2[["❌ ikke marint – droppes"]]
     n1 -->|"BEACHCAST / TERR_VEG"| n2
-    n3{"nkm_lm-sa?"}
+    n3{{"nkm_lm-sa?"}}
     n1 -->|"ANGIO"| n3
-    n4["NA-MB02<br/>Saltvanns-undervannseng<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = fra nisjemodell"]
+    n4["NA-MB02<br/>Saltvanns-undervannseng<br/>nkm_lys := 0abcde,<br/>nkm_lm-dk := 0ABCD"]
     n3 -->|"fgh (salt)"| n4
-    n5["NA-MF01<br/>Brakkvanns-undervannseng<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = abcde (brakk)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = fra nisjemodell"]
+    n5["NA-MF01<br/>Brakkvanns-undervannseng<br/>nkm_lys := 0abcde,<br/>nkm_lm-dk := 0ABCD"]
     n3 -->|"abcde (brakk)"| n5
     n6["nkm_lm-dk := EFGY (fast)<br/>nkm_lys := 0abcde (eufotisk)<br/>nkm_sa-fa := ABC (alger)"]
     n1 -->|"ALGAE"| n6
@@ -51,67 +51,67 @@ flowchart TD
     n9 --> n10
     subgraph NM["3. NiN-hovedtype fra nkm_*"]
     direction TB
-    n11{"nkm_lm-sa?"}
+    n11{{"nkm_lm-sa?"}}
     n10 --> n11
-    n12{"nkm_lm-dk?"}
+    n12{{"nkm_lm-dk?"}}
     n11 -->|"fgh (salt)"| n12
-    n13{"nkm_lys?"}
+    n13{{"nkm_lys?"}}
     n12 -->|"EFGY (fast)"| n13
-    n14{"nkm_lm-tv?"}
+    n14{{"nkm_lm-tv?"}}
     n13 -->|"0abcde (eufotisk)"| n14
-    n15["NA-MA01<br/>Fast saltvanns-fjærebeltebunn<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = EFGY (fast)<br/>nkm_lm-tv = LM-TV_abcdefgh (innenfor)"]
+    n15["NA-MA01<br/>Fast saltvanns-<br/>fjærebeltebunn"]
     n14 -->|"LM-TV_abcdefgh (innenfor)"| n15
-    n16["NA-MA02<br/>Eufotisk fast saltvannsbunn<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = EFGY (fast)<br/>nkm_lm-tv = LM-TV_0 (utenfor)"]
+    n16["NA-MA02<br/>Eufotisk fast<br/>saltvannsbunn"]
     n14 -->|"LM-TV_0 (utenfor)"| n16
-    n17["NA-MA03<br/>Afotisk fast saltvannsbunn<br/>nkm_lys = y (afotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = EFGY (fast)<br/>nkm_lm-tv = LM-TV_0 (utenfor)"]
+    n17["NA-MA03<br/>Afotisk fast<br/>saltvannsbunn"]
     n13 -->|"y (afotisk)"| n17
-    n18{"nkm_lys?"}
+    n18{{"nkm_lys?"}}
     n12 -->|"0ABCD (løst)"| n18
-    n19{"nkm_lm-tv?"}
+    n19{{"nkm_lm-tv?"}}
     n18 -->|"0abcde (eufotisk)"| n19
-    n20["NA-MA04<br/>Fjærebelte-sedimentbunn<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = LM-TV_abcdefgh (innenfor)"]
+    n20["NA-MA04<br/>Fjærebelte-sedimentbunn"]
     n19 -->|"LM-TV_abcdefgh (innenfor)"| n20
-    n21["NA-MA05<br/>Eufotisk saltvanns-sedimentbunn<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = LM-TV_0 (utenfor)"]
+    n21["NA-MA05<br/>Eufotisk saltvanns-<br/>sedimentbunn"]
     n19 -->|"LM-TV_0 (utenfor)"| n21
-    n22["NA-MA06<br/>Afotisk saltvanns-sedimentbunn<br/>nkm_lys = y (afotisk)<br/>nkm_lm-sa = fgh (salt)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = LM-TV_0 (utenfor)"]
+    n22["NA-MA06<br/>Afotisk saltvanns-<br/>sedimentbunn"]
     n18 -->|"y (afotisk)"| n22
-    n23{"nkm_lm-dk?"}
+    n23{{"nkm_lm-dk?"}}
     n11 -->|"abcde (brakk)"| n23
-    n24{"nkm_lys?"}
+    n24{{"nkm_lys?"}}
     n23 -->|"EFGY (fast)"| n24
-    n25{"nkm_lm-tv?"}
+    n25{{"nkm_lm-tv?"}}
     n24 -->|"0abcde (eufotisk)"| n25
-    n26["NA-MC01<br/>Fast brakkvanns-fjærebeltebunn<br/>nkm_lys = 0abcde (eufotisk)<br/>nkm_lm-sa = abcde (brakk)<br/>nkm_lm-dk = EFGY (fast)<br/>nkm_lm-tv = LM-TV_abcdefgh (innenfor)"]
+    n26["NA-MC01<br/>Fast brakkvanns-<br/>fjærebeltebunn"]
     n25 -->|"LM-TV_abcdefgh (innenfor)"| n26
-    n27["NA-MC02<br/>Fast brakkvannsbunn<br/>nkm_lys = 0abcde (eufotisk) / y (afotisk)<br/>nkm_lm-sa = abcde (brakk)<br/>nkm_lm-dk = EFGY (fast)<br/>nkm_lm-tv = LM-TV_0 (utenfor)"]
+    n27["NA-MC02<br/>Fast brakkvannsbunn"]
     n25 -->|"LM-TV_0 (utenfor)"| n27
     n24 -->|"y (afotisk)"| n27
-    n28["NA-MC04<br/>Brakkvanns-sedimentbunn<br/>nkm_lys = 0abcde (eufotisk) / y (afotisk)<br/>nkm_lm-sa = abcde (brakk)<br/>nkm_lm-dk = 0ABCD (løst)<br/>nkm_lm-tv = LM-TV_abcdefgh (innenfor) / LM-TV_0 (utenfor)"]
+    n28["NA-MC04<br/>Brakkvanns-sedimentbunn"]
     n23 -->|"0ABCD (løst)"| n28
     end
     n29[/"NiN-hovedtype"/]
     NM --> n29
     n4 --> n29
     n5 --> n29
-    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05)"]
+    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05): setter kun NiN-type, nkm_* uendret"]
     direction LR
-    n30{{"Innenfor Mulig<br/>brakkvannspoll (ukjent<br/>salinitet)?"}}
-    n31["NiN-type = NA<br/>nkm_lm-sa = NA<br/>nkm_usikkerhet_salinitet = NA"]
+    n30{{"Innenfor mulig<br/>brakkvannspoll/vann<br/>(ukjent<br/>salinitet)?"}}
+    n31["NiN-type = NA<br/>nkm_lm-sa = NA<br/>usikkerhet<br/>salinitet = NA"]
     n30 -->|"ja"| n31
-    n32{{"Innenfor Marine vanntyper<br/>oksygenfattig<br/>Type ∈ 01a, 02a, 03a<br/>og nkm_lys = y / 0abcde<br/>og nkm_lm-tv = LM-TV_0?"}}
+    n32{{"Innenfor Marine<br/>vanntyper<br/>oksygenfattig<br/>Type ∈ 01a, 02a,<br/>03a<br/>og nkm_lys = y /<br/>0abcde<br/>og nkm_lm-tv = LM-<br/>TV_0?"}}
     n31 --> n32
     n30 -->|"nei"| n32
-    n33["NA-MC08<br/>Marint bunnsystem preget<br/>av oksygenmangel<br/>prosess C ·<br/>NKM_direkte_oksygenmangel<br/>nkm_* uendret"]
+    n33["NA-MC08<br/>Marint<br/>bunnsystem<br/>preget av<br/>oksygenmangel"]
     n32 -->|"ja"| n33
-    n34{{"Innenfor Korallrev (500 m<br/>buffer)<br/>og nkm_lm-tv = LM-TV_0?"}}
+    n34{{"Innenfor Korallrev<br/>(500 m buffer)<br/>og nkm_lm-tv = LM-<br/>TV_0?"}}
     n33 --> n34
     n32 -->|"nei"| n34
-    n35["NA-MB03<br/>Korallrev<br/>prosess B ·<br/>NKM_direkte_korallrev<br/>nkm_* uendret"]
+    n35["NA-MB03<br/>Korallrev"]
     n34 -->|"ja"| n35
-    n36{{"Innenfor<br/>taretraling_polygons_<br/>2020-2025_2026-11-15_<br/>seamask.gpkg?"}}
+    n36{{"Innenfor<br/>taretraling_<br/>polygons_2020-2025_<br/>2026-11-15_<br/>seamask.gpkg?"}}
     n35 --> n36
     n34 -->|"nei"| n36
-    n37["NA-MJ01<br/>Taretrålingsbunn<br/>prosess J · NKM_direkte_<br/>taretralingsbunn<br/>nkm_* uendret"]
+    n37["NA-MJ01<br/>Taretrålingsbunn"]
     n36 -->|"ja"| n37
     n38["behold type"]
     n36 -->|"nei"| n38

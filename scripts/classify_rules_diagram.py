@@ -86,7 +86,7 @@ class Diagram:
 
     def node(self, label: str, shape: str = "decision") -> str:
         nid = f"{self.prefix}n{next(self.ids)}"
-        wrap = {"decision": '{{"{}"}}', "hexagon": '{{{{"{}"}}}}', "box": '["{}"]', "drop": '[["{}"]]',
+        wrap = {"decision": '{{{{"{}"}}}}', "hexagon": '{{{{"{}"}}}}', "box": '["{}"]', "drop": '[["{}"]]',
                 "start": '(["{}"])', "io": '[/"{}"/]'}[shape]
         self.lines.append(f"    {nid}{wrap.format(label)}")
         return nid
@@ -94,7 +94,7 @@ class Diagram:
     def leaf(self, code: str, extra: str = "") -> str:
         key = code + extra
         if key not in self.leaves:
-            nid = self.node(f"{code}<br/>{R.NIN_NAMES[code]}{extra}", "box")
+            nid = self.node(wrap(f"{code}<br/>{R.NIN_NAMES[code]}{extra}", 24), "box")
             self.leaves[key] = nid
             self.classes[nin_class(code)].append(nid)
         return self.leaves[key]
@@ -107,27 +107,15 @@ class Diagram:
         return "\n".join(["flowchart TD", *self.lines, CLASSDEFS, *cls])
 
 
-AXIS_ORDER = [(R.COL_LYS, 0, R.NKM_LYS), (R.COL_SALINITET, 1, R.NKM_SALINITET),
-              (R.COL_SUBSTRAT, 2, R.NKM_SUBSTRAT), (R.COL_TOERFALL, 3, R.NKM_TOERFALL)]
-
-
-def axes_label(rules) -> str:
-    """Resulting nkm_* values for the rule keys leading to a leaf."""
-    out = []
-    for col, idx, vmap in AXIS_ORDER:
-        vals = list(dict.fromkeys(fmt_code(vmap, k[idx]) for k, _ in rules))
-        out.append(f"{col} = {' / '.join(vals)}")
-    return "<br/>" + "<br/>".join(out)
-
-
 def niche_tree(d: Diagram, parent: str, label: str | None, rules=None, depth=0) -> None:
-    """Recursively draw NISJE_RULES, collapsing branches with a single outcome."""
+    """Recursively draw NISJE_RULES, collapsing branches with a single outcome.
+
+    The leaves name only the type; the nkm_* values that lead to it are on the path.
+    """
     rules = rules if rules is not None else list(R.NISJE_RULES.items())
     codes = {v[0] for _, v in rules}
     if len(codes) == 1:
-        code = codes.pop()
-        all_rules = [(k, v) for k, v in R.NISJE_RULES.items() if v[0] == code]
-        d.edge(parent, d.leaf(code, axes_label(all_rules)), label)
+        d.edge(parent, d.leaf(codes.pop()), label)
         return
     col, idx, vmap = AXES[depth]
     groups: dict[str, list] = defaultdict(list)
@@ -171,10 +159,8 @@ def seabee_step(d: Diagram, start: str) -> tuple[str, list[str]]:
     d.edge(q, s, "ANGIO")
     angio = []
     for sal, nin in R.SEABEE_ANGIO.items():
-        extra = (f"<br/>{R.COL_LYS} = {fmt_code(R.NKM_LYS, lys) if lys else 'fra nisjemodell'}"
-                 f"<br/>{R.COL_SALINITET} = {fmt_code(R.NKM_SALINITET, sal)}"
-                 f"<br/>{R.COL_SUBSTRAT} = {fmt_code(R.NKM_SUBSTRAT, 'løst')}"
-                 f"<br/>{R.COL_TOERFALL} = fra nisjemodell")
+        extra = (f"<br/>{R.COL_LYS} := {R.NKM_LYS[lys] if lys else 'fra nisjemodell'}, "
+                 f"{R.COL_SUBSTRAT} := {R.NKM_SUBSTRAT['løst']}")
         leaf = d.leaf(nin, extra)
         d.edge(s, leaf, fmt_code(R.NKM_SALINITET, sal))
         angio.append(leaf)
@@ -211,11 +197,11 @@ def direct_chain(d: Diagram, inputs: list[str]) -> str:
     rules still override it.
     """
     incoming = [(src, None) for src in inputs]
-    # Hexagons and wrapped labels keep the row of step 4 about as wide as step 3.
-    q = d.node(wrap(f"Innenfor {R.UNKNOWN_SALINITY_RULE['label']}?"), "hexagon")
+    # Hexagons and narrow wrapped labels keep the row of step 4 about as wide as step 3.
+    q = d.node(wrap("Innenfor mulig brakkvannspoll/vann (ukjent salinitet)?", 18), "hexagon")
     for src, label in incoming:
         d.edge(src, q, label)
-    na = d.node(f"NiN-type = NA<br/>{R.COL_SALINITET} = NA<br/>nkm_usikkerhet_salinitet = NA", "box")
+    na = d.node(f"NiN-type = NA<br/>{R.COL_SALINITET} = NA<br/>usikkerhet<br/>salinitet = NA", "box")
     d.classes["ukjent"].append(na)
     d.edge(q, na, "ja")
     incoming = [(na, None), (q, "nei")]
@@ -225,12 +211,11 @@ def direct_chain(d: Diagram, inputs: list[str]) -> str:
             cond += f"<br/>{rule['column']} ∈ {', '.join(rule['values'])}"
         for col, vals in (rule["where"] or {}).items():
             cond += f"<br/>og {col} = {' / '.join(vals)}"
-        q = d.node(wrap(cond + "?"), "hexagon")
+        q = d.node(wrap(cond + "?", 18), "hexagon")
         for src, label in incoming:
             d.edge(src, q, label)
         code = rule["nin_kode_fkid"]
-        leaf = d.node(wrap(f"{code}<br/>{R.NIN_NAMES[code]}<br/>prosess {mnk.attributes.NKM_PROSESS[code]} · "
-                           f"{rule['metode_klassifisering']}<br/>nkm_* uendret"), "box")
+        leaf = d.node(wrap(f"{code}<br/>{R.NIN_NAMES[code]}", 16), "box")
         d.classes[nin_class(code)].append(leaf)
         d.edge(q, leaf, "ja")
         incoming = [(leaf, None), (q, "nei")]
@@ -264,7 +249,7 @@ def diagram_combined() -> str:
     d.classes["model"].append(nin)
     for src in ["NM", *angio]:
         d.edge(src, nin)
-    d.lines.append('    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05)"]')
+    d.lines.append('    subgraph DI["4. Mulig brakkvannspoll og direkte datasett (05): setter kun NiN-type, nkm_* uendret"]')
     d.lines.append("    direction LR")
     direct_chain(d, [])
     d.lines.append("    end")
@@ -335,7 +320,9 @@ def render(blocks: dict[str, str]) -> None:
         # Plain SVG <text> labels instead of HTML in <foreignObject>, which many
         # SVG viewers (Inkscape, image viewers, Office) do not render.
         cfg = Path(tmp) / "config.json"
-        cfg.write_text('{"htmlLabels": false, "flowchart": {"htmlLabels": false, "wrappingWidth": 400}}')
+        # Large text and tight spacing, so the PNG stays readable on an A4 page.
+        cfg.write_text('{"htmlLabels": false, "themeVariables": {"fontSize": "22px"}, '
+                       '"flowchart": {"htmlLabels": false, "wrappingWidth": 400, "nodeSpacing": 25, "rankSpacing": 35}}')
         for key, block in blocks.items():
             src = Path(tmp) / f"{key}.mmd"
             src.write_text(block)
