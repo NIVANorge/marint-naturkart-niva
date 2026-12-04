@@ -3,8 +3,7 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import box
 
-from mnk.attributes import USIKKERHET_AXIS_COLS
-from mnk.utils import usikkerhet_axis_classes, usikkerhet_from_margins, usikkerhet_table
+from mnk.utils import usikkerhet_axis_classes, usikkerhet_from_margins
 
 # Columns: lav on every axis, høy on light only, medium substrate, no data at all.
 MEANS = np.array([
@@ -29,15 +28,6 @@ def test_combined_is_worst_axis():
     assert usikkerhet_from_margins(MEANS).tolist() == ["lav", "høy", "medium", "medium"]
 
 
-def test_table_columns_and_na():
-    t = usikkerhet_table(MEANS)
-    assert list(t.columns) == ["nkm_usikkerhetsklasse", *USIKKERHET_AXIS_COLS]
-    assert t["nkm_usikkerhetsklasse"].tolist() == usikkerhet_from_margins(MEANS).tolist()
-    assert t["nkm_usikkerhet_lys"].iloc[:3].tolist() == ["lav", "høy", "lav"]
-    assert t.iloc[3][list(USIKKERHET_AXIS_COLS)].isna().all()
-    assert t.iloc[3]["nkm_usikkerhetsklasse"] == "medium"
-
-
 def test_worst_usikkerhet_ignores_na_and_defaults():
     from mnk.attributes import worst_usikkerhet
 
@@ -54,8 +44,3 @@ def test_worst_usikkerhet_ignores_na_and_defaults():
     assert out.tolist() == ["høy", "lav", "medium", "medium"]
 
 
-def test_worst_usikkerhet_matches_table():
-    from mnk.attributes import worst_usikkerhet
-
-    t = usikkerhet_table(MEANS)
-    assert worst_usikkerhet(t[list(USIKKERHET_AXIS_COLS)]).tolist() == t["nkm_usikkerhetsklasse"].tolist()

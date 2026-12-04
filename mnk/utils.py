@@ -17,7 +17,7 @@ from rasterio.enums import Resampling
 from osgeo import gdal
 from sqlalchemy import create_engine
 
-from mnk.attributes import USIKKERHET_AXIS_COLS, USIKKERHET_KLASSER
+from mnk.attributes import USIKKERHET_KLASSER
 
 # Decision-margin thresholds for the nisjemodell usikkerhet (NKM_modell_utbredelse).
 # A NiN class flips when a continuous driver crosses a threshold, so a small
@@ -356,27 +356,6 @@ def usikkerhet_from_margins(
     worst = usikkerhet_axis_classes(means, is_obs, sub, lys, sal).max(axis=0)
     worst[worst == 0] = 2
     return _USIKKERHET_LABELS[worst]
-
-
-def usikkerhet_table(
-    means: np.ndarray,
-    is_obs: np.ndarray | None = None,
-    sub: tuple[float, float] = USIKKERHET_SUB,
-    lys: tuple[float, float] = USIKKERHET_LYS,
-    sal: tuple[float, float] = USIKKERHET_SAL,
-) -> pd.DataFrame:
-    """Combined and per-axis usikkerhet labels as a DataFrame.
-
-    Columns: ``nkm_usikkerhetsklasse`` (see :func:`usikkerhet_from_margins`) and
-    :data:`mnk.attributes.USIKKERHET_AXIS_COLS` (substrate, light, salinity),
-    where an axis without data is NA.
-    """
-    axes = usikkerhet_axis_classes(means, is_obs, sub, lys, sal)
-    worst = axes.max(axis=0)
-    worst[worst == 0] = 2
-    data = {"nkm_usikkerhetsklasse": _USIKKERHET_LABELS[worst]}
-    data.update({col: _USIKKERHET_LABELS[a] for col, a in zip(USIKKERHET_AXIS_COLS, axes)})
-    return pd.DataFrame(data).astype("string")
 
 
 # Per-pixel bands (03a for salinity, polygon_usikkerhet for substrate and light).

@@ -257,25 +257,6 @@ def region_performance(region_df):
     plt.show()
 
 
-def prediction_raster(raster):
-    data = np.array(raster.data, dtype=float)
-    data[data == raster.nodata] = np.nan
-    data[~np.isin(data, [0, 1, 2])] = np.nan
-
-    # colormap: 0=bløtbunn(y), 1=blanding(p), 2=hardbunn(b)
-    cmap = mcolors.ListedColormap(["#FFB300", "#803E75", "#3270AE"])
-    bounds = [-0.5, 0.5, 1.5, 2.5]
-    norm = mcolors.BoundaryNorm(bounds, cmap.N)
-
-    fig, ax = plt.subplots(figsize=(10, 8))
-    im = ax.imshow(data, cmap=cmap, norm=norm, interpolation="nearest")
-    ax.set_title("Predicted Bunntype")
-    cbar = fig.colorbar(im, ax=ax, ticks=[0, 1, 2], shrink=0.7)
-    cbar.ax.set_yticklabels(["bløtbunn", "blanding", "hardbunn"])
-    plt.tight_layout()
-    plt.show()
-
-
 def terrain_features(gdf):
 
     feature_cols = [

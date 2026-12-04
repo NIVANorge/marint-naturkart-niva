@@ -72,7 +72,6 @@ predict = "papermill notebooks/01_substrat/03_predict.ipynb notebooks/01_substra
 postprocess = "papermill notebooks/01_substrat/04_postprocess.ipynb notebooks/01_substrat/04_postprocess.ipynb"
 validate = "papermill notebooks/01_substrat/05_validate.ipynb notebooks/01_substrat/05_validate.ipynb"
 install-kernel = "python scripts/install_kernel.py"
-dump-features = "papermill notebooks/dump_features.ipynb notebooks/dump_features.ipynb"
 nisjemodell-raster = "papermill notebooks/03a_nisjemodell_raster.ipynb notebooks/03a_nisjemodell_raster.ipynb"
 nisjemodell-vector = "papermill notebooks/03b_nisjemodell_vector.ipynb notebooks/03b_nisjemodell_vector.ipynb"
 nisjemodell = { depends-on = ["nisjemodell-raster", "nisjemodell-vector"] }
